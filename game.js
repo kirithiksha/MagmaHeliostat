@@ -16,12 +16,111 @@ const WIDTH = 1280;
 const HEIGHT = 720;
 const SUN_POSITION = { x: 642, y: 220 };
 const LEVEL_CONFIGS = {
-  1: { name: "CONTROLLED TRAINING ROOM", durationMs: 60_000, tutorial: true, ventsEnabled: false, shadowEnabled: false },
-  2: { name: "HIGH PRESSURE FINALE", durationMs: 24 * 60_000, tutorial: false, ventsEnabled: true, shadowEnabled: true },
+  1: {
+    name: "CONTROLLED TRAINING ROOM",
+    durationMs: 60_000,
+    tutorial: true,
+    environment: {
+      palette: "training",
+      roomName: "TRAINING ROOM 01",
+      roomDetail: "COOLED BASALT · SAFE",
+      airflowLabel: "ROOM AIRFLOW",
+      airflowValue: "LOW",
+      conditionLabel: "VENT CYCLE",
+      conditionValue: "LOCKED",
+      simulationName: "TRAINING BAY 01",
+    },
+    collectorPath: {
+      shape: "oval",
+      centerX: 642,
+      centerY: 360,
+      radiusX: 86,
+      radiusY: 31,
+      speed: 0.00022,
+      phases: [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3],
+    },
+    mirrorLayout: {
+      A1: { x: 514, y: 405, scale: 0.34, collector: 1, active: true },
+      A2: { x: 770, y: 405, scale: 0.34, collector: 1, active: true },
+      A3: { x: 446, y: 454, scale: 0.45, collector: 0, active: true },
+      A4: { x: 838, y: 454, scale: 0.45, collector: 2, active: true },
+      A5: { x: 925, y: 470, scale: 0.4, collector: 2, active: false },
+      A6: { x: 348, y: 548, scale: 0.64, collector: 0, active: true },
+      A7: { x: 930, y: 548, scale: 0.64, collector: 2, active: true },
+      A8: { x: 292, y: 625, scale: 0.79, collector: 0, active: true },
+      A9: { x: 988, y: 625, scale: 0.79, collector: 2, active: false },
+    },
+    hazards: {
+      ventsEnabled: false,
+      shadowEnabled: false,
+      ventCycleMs: 30_000,
+      ventWarningMs: 1_800,
+      ventEruptionMs: 3_200,
+      ventCooldownMs: 900,
+      ventRadius: 74,
+      shadowDelayMs: 3_000,
+      shadowTrailDurationMs: 900,
+      shadowRadius: 36,
+      vents: [
+        { id: "V1", x: 244, y: 488, scale: 0.72, startDelay: 0, endX: 244, endY: 488, direction: 1 },
+        { id: "V2", x: 1036, y: 488, scale: 0.72, startDelay: 0, endX: 1036, endY: 488, direction: -1 },
+      ],
+    },
+  },
+  2: {
+    name: "HIGH PRESSURE FINALE",
+    durationMs: 24 * 60_000,
+    tutorial: false,
+    environment: {
+      palette: "pressure",
+      roomName: "BASALT CRUST FINALE",
+      roomDetail: "PRESSURE VAULT",
+      airflowLabel: "PRESSURE",
+      airflowValue: "HIGH",
+      conditionLabel: "SHADOW TRAIL",
+      conditionValue: "3 SEC ECHO",
+      simulationName: "PRESSURE VAULT",
+    },
+    collectorPath: {
+      shape: "figure-eight",
+      centerX: 642,
+      centerY: 360,
+      radiusX: 112,
+      radiusY: 46,
+      speed: 0.00029,
+      phases: [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3],
+    },
+    mirrorLayout: {
+      A1: { x: 530, y: 414, scale: 0.32, collector: 1, active: true },
+      A2: { x: 754, y: 414, scale: 0.32, collector: 1, active: true },
+      A3: { x: 420, y: 465, scale: 0.48, collector: 0, active: true },
+      A4: { x: 860, y: 465, scale: 0.48, collector: 2, active: true },
+      A5: { x: 940, y: 494, scale: 0.4, collector: 2, active: false },
+      A6: { x: 320, y: 560, scale: 0.68, collector: 0, active: true },
+      A7: { x: 960, y: 560, scale: 0.68, collector: 2, active: true },
+      A8: { x: 270, y: 628, scale: 0.82, collector: 0, active: true },
+      A9: { x: 1010, y: 628, scale: 0.82, collector: 2, active: false },
+    },
+    hazards: {
+      ventsEnabled: true,
+      shadowEnabled: true,
+      ventCycleMs: 30_000,
+      ventWarningMs: 1_800,
+      ventEruptionMs: 3_200,
+      ventCooldownMs: 900,
+      ventRadius: 74,
+      shadowDelayMs: 3_000,
+      shadowTrailDurationMs: 900,
+      shadowRadius: 36,
+      vents: [
+        { id: "V1", x: 262, y: 484, scale: 0.85, startDelay: 3_000, endX: 860, endY: 320, direction: 1 },
+        { id: "V2", x: 1030, y: 474, scale: 0.72, startDelay: 10_000, endX: 420, endY: 320, direction: -1 },
+        { id: "V3", x: 365, y: 589, scale: 0.52, startDelay: 17_000, endX: 820, endY: 315, direction: -1 },
+        { id: "V4", x: 930, y: 580, scale: 0.55, startDelay: 24_000, endX: 460, endY: 315, direction: 1 },
+      ],
+    },
+  },
 };
-const SHADOW_DELAY_MS = 3_000;
-const SHADOW_TRAIL_DURATION_MS = 900;
-const SHADOW_HAZARD_RADIUS = 36;
 const MIN_ILLUMINATION_PERCENT = 80;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const mirrors = [
@@ -35,17 +134,7 @@ const mirrors = [
   { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, collector: 0, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
   { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, collector: 2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
 ];
-const VENT_CYCLE_MS = 30_000;
-const VENT_WARNING_MS = 1_800;
-const VENT_ERUPTION_MS = 3_200;
-const VENT_COOLDOWN_MS = 900;
-const VENT_HAZARD_RADIUS = 74;
-const basaltVents = [
-  { id: "V1", x: 262, y: 484, scale: 0.85, startDelay: 3_000, endX: 860, endY: 320, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 262, plumeY: 484, currentX: 262, currentY: 484 },
-  { id: "V2", x: 1030, y: 474, scale: 0.72, startDelay: 10_000, endX: 420, endY: 320, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 1030, plumeY: 474, currentX: 1030, currentY: 474 },
-  { id: "V3", x: 365, y: 589, scale: 0.52, startDelay: 17_000, endX: 820, endY: 315, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 365, plumeY: 589, currentX: 365, currentY: 589 },
-  { id: "V4", x: 930, y: 580, scale: 0.55, startDelay: 24_000, endX: 460, endY: 315, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 930, plumeY: 580, currentX: 930, currentY: 580 },
-];
+let basaltVents = [];
 const shadowPathHistory = [];
 const trailingShadow = { active: false, x: 0, y: 0, path: [] };
 const solarCollectors = [
@@ -53,7 +142,7 @@ const solarCollectors = [
   { id: "C2", x: 642, y: 360, phase: (Math.PI * 2) / 3, scale: 0.82, receiving: false },
   { id: "C3", x: 642, y: 360, phase: (Math.PI * 4) / 3, scale: 0.82, receiving: false },
 ];
-const controllableMirrors = mirrors.filter((mirror) => mirror.active);
+let controllableMirrors = mirrors.filter((mirror) => mirror.active);
 const aimReadout = document.getElementById("aim-readout");
 const liveStatus = document.getElementById("mirror-live-status");
 const objectiveClock = document.getElementById("objective-clock");
@@ -94,6 +183,7 @@ let objectiveComplete = false;
 let lossNoticeUntil = 0;
 let playerHasAdjustedMirror = false;
 let currentLevel = 1;
+let level2Unlocked = false;
 let levelStartedAt = performance.now();
 
 if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
@@ -113,6 +203,11 @@ if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(completionKicker instanceof HTMLElement)
   || !(completionTitle instanceof HTMLElement) || !(completionCopy instanceof HTMLElement)) {
   throw new Error("Required heliostat gameplay interface elements were not found.");
+}
+
+const finaleOption = levelSelect.querySelector('option[value="2"]');
+if (!(finaleOption instanceof HTMLOptionElement)) {
+  throw new Error('Required finale level option "2" was not found.');
 }
 
 const collectorReadouts = new Map();
@@ -138,6 +233,71 @@ function currentLevelConfig() {
     throw new Error(`Configuration for level ${currentLevel} is unavailable.`);
   }
   return config;
+}
+
+function updateLevelAvailability() {
+  finaleOption.disabled = !level2Unlocked;
+  finaleOption.textContent = level2Unlocked ? "02 · FINALE" : "02 · FINALE · LOCKED";
+}
+
+function configureLevelAssets() {
+  const config = currentLevelConfig();
+  for (const mirror of mirrors) {
+    const layout = config.mirrorLayout[mirror.id];
+    if (!layout) {
+      throw new Error(`Mirror layout for ${mirror.id} is unavailable in level ${currentLevel}.`);
+    }
+    mirror.x = layout.x;
+    mirror.y = layout.y;
+    mirror.scale = layout.scale;
+    mirror.collector = layout.collector;
+    mirror.active = layout.active;
+    mirror.azimuth = 0;
+    mirror.elevation = 0;
+    mirror.visualAzimuth = 0;
+    mirror.visualElevation = 0;
+    mirror.ventSeverity = 0;
+    mirror.ventDeflection = 0;
+    mirror.ventContactId = null;
+    mirror.shadowSeverity = 0;
+    mirror.beam = null;
+  }
+  controllableMirrors = mirrors.filter((mirror) => mirror.active);
+  if (controllableMirrors.length === 0) {
+    throw new Error(`No controllable mirrors are configured for level ${currentLevel}.`);
+  }
+
+  config.collectorPath.phases.forEach((phase, index) => {
+    const collector = solarCollectors[index];
+    if (!collector) {
+      throw new Error(`Collector ${index + 1} is unavailable for level ${currentLevel}.`);
+    }
+    collector.phase = phase;
+  });
+  basaltVents = config.hazards.vents.map((vent) => ({
+    ...vent,
+    state: "dormant",
+    progress: 0,
+    strength: 0,
+    plumeX: vent.x,
+    plumeY: vent.y,
+    currentX: vent.x,
+    currentY: vent.y,
+  }));
+}
+
+function collectorPathPoint(angle, path) {
+  const yAngle = path.shape === "figure-eight" ? angle * 2 : angle;
+  return {
+    x: path.centerX + Math.cos(angle) * path.radiusX,
+    y: path.centerY + Math.sin(yAngle) * path.radiusY,
+  };
+}
+
+function collectorPosition(time, collector) {
+  const path = currentLevelConfig().collectorPath;
+  const angle = time * path.speed + collector.phase;
+  return { ...collectorPathPoint(angle, path), angle };
 }
 
 function positionVentOnRoute(vent, progress) {
@@ -167,16 +327,17 @@ function mirrorCenter(mirror) {
 
 function updateSolarCollectors(time) {
   for (const collector of solarCollectors) {
-    const angle = time * 0.00022 + collector.phase;
-    collector.x = 642 + Math.cos(angle) * 86;
-    collector.y = 360 + Math.sin(angle) * 31;
-    collector.scale = 0.68 + ((Math.sin(angle) + 1) / 2) * 0.28;
+    const position = collectorPosition(time, collector);
+    collector.x = position.x;
+    collector.y = position.y;
+    collector.scale = 0.68 + ((Math.sin(position.angle) + 1) / 2) * 0.28;
   }
 }
 
 function updateVentHazards(time) {
   const config = currentLevelConfig();
-  if (!config.ventsEnabled || reducedMotion.matches) {
+  const hazards = config.hazards;
+  if (!hazards.ventsEnabled || reducedMotion.matches) {
     for (const vent of basaltVents) {
       vent.state = "dormant";
       vent.progress = 0;
@@ -189,7 +350,7 @@ function updateVentHazards(time) {
     }
     ventStatus.classList.remove("is-warning", "is-erupting", "is-cooling", "is-disabled", "is-contact");
     ventStatus.classList.add("is-quiet");
-    const disabled = !config.ventsEnabled;
+    const disabled = !hazards.ventsEnabled;
     const statusText = disabled
       ? "CYCLE LOCKED · SAFE ROOM"
       : "CYCLE PAUSED · REDUCED MOTION";
@@ -210,20 +371,21 @@ function updateVentHazards(time) {
       continue;
     }
 
-    const cycleTime = elapsed % VENT_CYCLE_MS;
-    if (cycleTime < VENT_WARNING_MS) {
+    const cycleTime = elapsed % hazards.ventCycleMs;
+    if (cycleTime < hazards.ventWarningMs) {
       vent.state = "warning";
-      vent.progress = cycleTime / VENT_WARNING_MS;
+      vent.progress = cycleTime / hazards.ventWarningMs;
       vent.strength = 0;
       positionVentOnRoute(vent, 0);
-    } else if (cycleTime < VENT_WARNING_MS + VENT_ERUPTION_MS) {
+    } else if (cycleTime < hazards.ventWarningMs + hazards.ventEruptionMs) {
       vent.state = "erupting";
-      vent.progress = (cycleTime - VENT_WARNING_MS) / VENT_ERUPTION_MS;
+      vent.progress = (cycleTime - hazards.ventWarningMs) / hazards.ventEruptionMs;
       vent.strength = Math.sin(Math.PI * vent.progress);
       positionVentOnRoute(vent, vent.progress);
-    } else if (cycleTime < VENT_WARNING_MS + VENT_ERUPTION_MS + VENT_COOLDOWN_MS) {
+    } else if (cycleTime < hazards.ventWarningMs + hazards.ventEruptionMs + hazards.ventCooldownMs) {
       vent.state = "cooling";
-      const cooldownProgress = (cycleTime - VENT_WARNING_MS - VENT_ERUPTION_MS) / VENT_COOLDOWN_MS;
+      const cooldownProgress = (cycleTime - hazards.ventWarningMs - hazards.ventEruptionMs)
+        / hazards.ventCooldownMs;
       vent.progress = 1 - cooldownProgress;
       vent.strength = 0;
       positionVentOnRoute(vent, vent.progress);
@@ -245,7 +407,7 @@ function updateVentHazards(time) {
         continue;
       }
       const distance = Math.hypot(point.x - vent.currentX, point.y - vent.currentY);
-      const proximity = clamp(1 - distance / VENT_HAZARD_RADIUS, 0, 1);
+      const proximity = clamp(1 - distance / hazards.ventRadius, 0, 1);
       const disturbance = proximity * proximity * vent.strength;
       if (disturbance > strongestDisturbance) {
         strongestDisturbance = disturbance;
@@ -286,7 +448,8 @@ function updateVentHazards(time) {
 
 function updateShadowHazard(time) {
   const config = currentLevelConfig();
-  if (!config.shadowEnabled) {
+  const hazards = config.hazards;
+  if (!hazards.shadowEnabled) {
     trailingShadow.active = false;
     trailingShadow.path = [];
     shadowStatus.hidden = true;
@@ -307,7 +470,7 @@ function updateShadowHazard(time) {
   }
   shadowStatus.classList.remove("is-paused");
 
-  const delayedTime = time - SHADOW_DELAY_MS;
+  const delayedTime = time - hazards.shadowDelayMs;
   const delayedPoint = shadowPointAt(delayedTime);
   if (!delayedPoint) {
     trailingShadow.active = false;
@@ -316,7 +479,7 @@ function updateShadowHazard(time) {
     trailingShadow.x = delayedPoint.x;
     trailingShadow.y = delayedPoint.y;
     trailingShadow.active = true;
-    const trailStartTime = delayedTime - SHADOW_TRAIL_DURATION_MS;
+    const trailStartTime = delayedTime - hazards.shadowTrailDurationMs;
     const trailStart = shadowPointAt(trailStartTime);
     trailingShadow.path = [
       ...(trailStart ? [trailStart] : []),
@@ -358,7 +521,8 @@ function shadowPointAt(time) {
 }
 
 function recordShadowAimpoint(time) {
-  if (!currentLevelConfig().shadowEnabled || reducedMotion.matches || !selectedMirror.beam) {
+  const hazards = currentLevelConfig().hazards;
+  if (!hazards.shadowEnabled || reducedMotion.matches || !selectedMirror.beam) {
     return;
   }
 
@@ -368,7 +532,7 @@ function recordShadowAimpoint(time) {
   }
   const aimpoint = selectedMirror.beam.closestPoint;
   shadowPathHistory.push({ time, x: aimpoint.x, y: aimpoint.y });
-  const oldestNeededTime = time - SHADOW_DELAY_MS - SHADOW_TRAIL_DURATION_MS - 250;
+  const oldestNeededTime = time - hazards.shadowDelayMs - hazards.shadowTrailDurationMs - 250;
   while (shadowPathHistory.length > 2 && shadowPathHistory[1].time < oldestNeededTime) {
     shadowPathHistory.shift();
   }
@@ -404,7 +568,10 @@ function shadowCoverageForRay(point, direction, rayDistance) {
     const nearestX = point.x + direction.x * alongRay;
     const nearestY = point.y + direction.y * alongRay;
     const distance = Math.hypot(shadowPoint.x - nearestX, shadowPoint.y - nearestY);
-    coverage = Math.max(coverage, clamp(1 - distance / SHADOW_HAZARD_RADIUS, 0, 1));
+    coverage = Math.max(
+      coverage,
+      clamp(1 - distance / currentLevelConfig().hazards.shadowRadius, 0, 1),
+    );
   }
   return coverage;
 }
@@ -494,7 +661,7 @@ function updateCollectorReception() {
         continue;
       }
       const distance = Math.hypot(collector.x - vent.currentX, collector.y - vent.currentY);
-      const exposure = clamp(1 - distance / VENT_HAZARD_RADIUS, 0, 1) * vent.strength;
+      const exposure = clamp(1 - distance / currentLevelConfig().hazards.ventRadius, 0, 1) * vent.strength;
       ventSeverity = Math.max(ventSeverity, exposure);
     }
     collector.illumination = Math.round(ratio * (1 - ventSeverity * 0.16) * 100);
@@ -588,7 +755,14 @@ function updateObjective(time) {
     objectiveComplete = true;
     missionPanel.classList.remove("is-holding");
     missionPanel.classList.add("is-complete");
-    objectiveStatus.textContent = `LEVEL ${String(currentLevel).padStart(2, "0")} COMPLETE`;
+    if (currentLevel === 1) {
+      level2Unlocked = true;
+      updateLevelAvailability();
+      objectiveStatus.textContent = "LEVEL 01 COMPLETE · FINALE UNLOCKED";
+      completionCopy.textContent = "Training complete. Level 02 · Finale is now unlocked.";
+    } else {
+      objectiveStatus.textContent = `LEVEL ${String(currentLevel).padStart(2, "0")} COMPLETE`;
+    }
     completionBanner.hidden = false;
   }
 }
@@ -623,12 +797,18 @@ function updateTutorial() {
   }
 }
 
+configureLevelAssets();
+selectedMirror = controllableMirrors[0];
 initializeMirrorAlignment();
+updateLevelAvailability();
 
 function updateLevelPresentation() {
   const config = currentLevelConfig();
+  const environment = config.environment;
+  const hazards = config.hazards;
   const level = String(currentLevel).padStart(2, "0");
   const duration = formatObjectiveTime(config.durationMs);
+  updateLevelAvailability();
   levelSelect.value = String(currentLevel);
   roomHeader.textContent = config.tutorial
     ? `TUTORIAL CHAMBER · LEVEL ${level}`
@@ -637,18 +817,16 @@ function updateLevelPresentation() {
   objectiveTitle.textContent = config.tutorial ? "Hold the Solar Line" : "High-Pressure Finale";
   objectiveTotal.textContent = ` / ${duration}`;
   objectiveProgress.setAttribute("aria-valuemax", String(config.durationMs / 1000));
-  sceneRoomName.textContent = config.tutorial ? "TRAINING ROOM 01" : "BASALT CRUST FINALE";
-  sceneRoomDetail.textContent = config.tutorial ? "VENTS OFFLINE" : "VENTS SWEEPING";
-  environmentAirflowLabel.textContent = config.tutorial ? "ROOM AIRFLOW" : "PRESSURE";
-  environmentAirflowValue.textContent = config.tutorial ? "LOW" : "HIGH";
-  environmentConditionLabel.textContent = config.tutorial ? "VENT CYCLE" : "SHADOW TRAIL";
-  environmentConditionValue.textContent = config.tutorial ? "OFFLINE" : "3 SEC ECHO";
-  simulationCoordinate.textContent = config.tutorial
-    ? "SIMULATION · TRAINING BAY 01"
-    : "SIMULATION · PRESSURE VAULT";
-  shadowStatus.hidden = !config.shadowEnabled;
-  ventLegend.hidden = !config.ventsEnabled;
-  shadowLegend.hidden = !config.shadowEnabled;
+  sceneRoomName.textContent = environment.roomName;
+  sceneRoomDetail.textContent = environment.roomDetail;
+  environmentAirflowLabel.textContent = environment.airflowLabel;
+  environmentAirflowValue.textContent = environment.airflowValue;
+  environmentConditionLabel.textContent = environment.conditionLabel;
+  environmentConditionValue.textContent = environment.conditionValue;
+  simulationCoordinate.textContent = `SIMULATION · ${environment.simulationName}`;
+  shadowStatus.hidden = !hazards.shadowEnabled;
+  ventLegend.hidden = !hazards.ventsEnabled;
+  shadowLegend.hidden = !hazards.shadowEnabled;
   completionKicker.textContent = `LEVEL ${level} CLEAR`;
   completionTitle.textContent = config.tutorial ? "Tutorial complete" : "Finale complete";
   completionCopy.textContent = config.tutorial
@@ -672,11 +850,17 @@ function selectLevel(level) {
   if (!Object.prototype.hasOwnProperty.call(LEVEL_CONFIGS, level)) {
     throw new Error(`Level ${level} is not available.`);
   }
+  if (level === 2 && !level2Unlocked) {
+    levelSelect.value = String(currentLevel);
+    objectiveStatus.textContent = "COMPLETE LEVEL 01 TO UNLOCK FINALE";
+    return;
+  }
   if (level === currentLevel) {
     return;
   }
 
   currentLevel = level;
+  configureLevelAssets();
   levelStartedAt = performance.now();
   objectiveElapsedMs = 0;
   previousObjectiveFrameTime = null;
@@ -695,12 +879,6 @@ function selectLevel(level) {
   dragState = null;
   shadowPathHistory.length = 0;
   trailingShadow.active = false;
-  for (const mirror of mirrors) {
-    mirror.azimuth = 0;
-    mirror.elevation = 0;
-    mirror.visualAzimuth = 0;
-    mirror.visualElevation = 0;
-  }
   updateSolarCollectors(0);
   initializeMirrorAlignment();
   updateLevelPresentation();
@@ -736,37 +914,40 @@ function strokeLine(points, color, width, alpha = 1) {
 }
 
 function drawTubeBackdrop(time) {
+  const training = currentLevelConfig().environment.palette === "training";
   const rock = context.createLinearGradient(0, 0, 0, HEIGHT);
-  rock.addColorStop(0, "#111619");
-  rock.addColorStop(0.55, "#292321");
-  rock.addColorStop(1, "#171a1b");
+  rock.addColorStop(0, training ? "#131d20" : "#111619");
+  rock.addColorStop(0.55, training ? "#263334" : "#292321");
+  rock.addColorStop(1, training ? "#182122" : "#171a1b");
   context.fillStyle = rock;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
   const ventGlow = context.createRadialGradient(642, 359, 8, 642, 359, 430);
-  ventGlow.addColorStop(0, "rgba(255, 147, 68, 0.62)");
-  ventGlow.addColorStop(0.22, "rgba(229, 85, 38, 0.29)");
-  ventGlow.addColorStop(0.62, "rgba(164, 56, 34, 0.10)");
+  ventGlow.addColorStop(0, training ? "rgba(130, 195, 176, 0.24)" : "rgba(255, 147, 68, 0.62)");
+  ventGlow.addColorStop(0.22, training ? "rgba(89, 143, 132, 0.14)" : "rgba(229, 85, 38, 0.29)");
+  ventGlow.addColorStop(0.62, training ? "rgba(60, 104, 100, 0.07)" : "rgba(164, 56, 34, 0.10)");
   ventGlow.addColorStop(1, "rgba(164, 56, 34, 0)");
   context.fillStyle = ventGlow;
   context.fillRect(180, 80, 920, 570);
 
   const shimmer = 0.025 + (Math.sin(time * 0.0013) + 1) * 0.012;
-  context.fillStyle = `rgba(255, 146, 72, ${shimmer})`;
+  context.fillStyle = training
+    ? `rgba(142, 204, 189, ${shimmer * 0.55})`
+    : `rgba(255, 146, 72, ${shimmer})`;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
   const opening = context.createRadialGradient(642, 329, 18, 642, 329, 248);
-  opening.addColorStop(0, "#bd5331");
-  opening.addColorStop(0.48, "#6a3329");
-  opening.addColorStop(0.86, "#302322");
-  opening.addColorStop(1, "#1b1d1d");
+  opening.addColorStop(0, training ? "#4c7773" : "#bd5331");
+  opening.addColorStop(0.48, training ? "#354f50" : "#6a3329");
+  opening.addColorStop(0.86, training ? "#263537" : "#302322");
+  opening.addColorStop(1, training ? "#1b2527" : "#1b1d1d");
   context.beginPath();
   context.ellipse(642, 326, 254, 184, 0, 0, Math.PI * 2);
   context.fillStyle = opening;
   context.fill();
   context.beginPath();
   context.ellipse(642, 326, 226, 158, 0, 0, Math.PI * 2);
-  context.strokeStyle = "rgba(255, 151, 87, 0.24)";
+  context.strokeStyle = training ? "rgba(141, 206, 194, 0.22)" : "rgba(255, 151, 87, 0.24)";
   context.lineWidth = 4;
   context.stroke();
 
@@ -791,6 +972,7 @@ function drawTubeBackdrop(time) {
 }
 
 function drawTubeCeiling() {
+  const training = currentLevelConfig().environment.palette === "training";
   context.beginPath();
   context.moveTo(0, 0);
   context.lineTo(WIDTH, 0);
@@ -799,9 +981,9 @@ function drawTubeCeiling() {
   context.bezierCurveTo(175, 135, 195, 310, 0, 366);
   context.closePath();
   const ceiling = context.createLinearGradient(0, 0, 0, 400);
-  ceiling.addColorStop(0, "#111619");
-  ceiling.addColorStop(0.63, "#1d2222");
-  ceiling.addColorStop(1, "#302725");
+  ceiling.addColorStop(0, training ? "#121c1f" : "#111619");
+  ceiling.addColorStop(0.63, training ? "#202b2c" : "#1d2222");
+  ceiling.addColorStop(1, training ? "#2a3432" : "#302725");
   context.fillStyle = ceiling;
   context.fill();
 
@@ -816,10 +998,10 @@ function drawTubeCeiling() {
       [[x - width, base - 12], [x - width + 4, base + length * 0.45],
         [x - width * 0.3, base + length], [x + 2, base + length * 0.72],
         [x + width * 0.55, base + length + 7], [x + width, base - 4]],
-      shade,
+        training ? "#202d2e" : shade,
     );
     strokeLine([[x - width + 3, base + 1], [x - width * 0.3, base + length * 0.52]],
-      "#5c4b40", 1, 0.28);
+      training ? "#52716a" : "#5c4b40", 1, 0.28);
   }
 
   const strata = [
@@ -829,17 +1011,20 @@ function drawTubeCeiling() {
     [[1280, 303], [1179, 315], [1098, 353], [1034, 415]],
   ];
   for (const line of strata) {
-    strokeLine(line, "#9a6550", 2, 0.27);
+    strokeLine(line, training ? "#648b81" : "#9a6550", 2, 0.27);
   }
 }
 
 function drawTubeWalls() {
+  const training = currentLevelConfig().environment.palette === "training";
+  const outerWall = training ? "#202c2d" : "#242625";
+  const innerWall = training ? "#182324" : "#1a1e1f";
   polygon([[0, 286], [90, 301], [171, 348], [235, 414], [320, 502],
-    [394, 720], [0, 720]], "#242625");
+    [394, 720], [0, 720]], outerWall);
   polygon([[1280, 286], [1190, 301], [1109, 348], [1045, 414], [960, 502],
-    [886, 720], [1280, 720]], "#242625");
-  polygon([[0, 393], [130, 370], [250, 428], [353, 576], [400, 720], [0, 720]], "#1a1e1f");
-  polygon([[1280, 393], [1150, 370], [1030, 428], [927, 576], [880, 720], [1280, 720]], "#1a1e1f");
+    [886, 720], [1280, 720]], outerWall);
+  polygon([[0, 393], [130, 370], [250, 428], [353, 576], [400, 720], [0, 720]], innerWall);
+  polygon([[1280, 393], [1150, 370], [1030, 428], [927, 576], [880, 720], [1280, 720]], innerWall);
 
   for (let index = 0; index < 7; index += 1) {
     const x = 12 + index * 39;
@@ -1015,20 +1200,21 @@ function drawGeothermalVents(time) {
 }
 
 function drawTubeFloor(time) {
+  const training = currentLevelConfig().environment.palette === "training";
   const floor = context.createLinearGradient(0, 384, 0, HEIGHT);
-  floor.addColorStop(0, "#38312d");
-  floor.addColorStop(0.34, "#292827");
-  floor.addColorStop(1, "#14191b");
+  floor.addColorStop(0, training ? "#343d39" : "#38312d");
+  floor.addColorStop(0.34, training ? "#2a3230" : "#292827");
+  floor.addColorStop(1, training ? "#171e1f" : "#14191b");
   polygon([[0, 391], [142, 375], [274, 405], [419, 390], [550, 408],
     [642, 391], [753, 408], [880, 390], [1028, 405], [1140, 375],
     [1280, 391], [1280, 720], [0, 720]], floor);
 
   const lava = context.createLinearGradient(0, 400, 0, 720);
-  lava.addColorStop(0, "rgba(255, 142, 65, 0.78)");
-  lava.addColorStop(0.35, "rgba(238, 79, 35, 0.9)");
-  lava.addColorStop(1, "rgba(127, 35, 26, 0.96)");
+  lava.addColorStop(0, training ? "rgba(176, 142, 96, 0.40)" : "rgba(255, 142, 65, 0.78)");
+  lava.addColorStop(0.35, training ? "rgba(105, 88, 66, 0.48)" : "rgba(238, 79, 35, 0.9)");
+  lava.addColorStop(1, training ? "rgba(48, 47, 42, 0.72)" : "rgba(127, 35, 26, 0.96)");
   polygon([[0, 403], [526, 399], [491, 447], [448, 510], [393, 590],
-    [334, 720], [0, 720]], "rgba(244, 85, 38, 0.18)");
+    [334, 720], [0, 720]], training ? "rgba(164, 142, 104, 0.08)" : "rgba(244, 85, 38, 0.18)");
   polygon([[0, 410], [514, 405], [471, 466], [418, 536], [365, 610],
     [313, 720], [0, 720]], lava);
   polygon([[1280, 403], [754, 399], [789, 447], [832, 510], [887, 590],
@@ -1036,21 +1222,24 @@ function drawTubeFloor(time) {
   polygon([[1280, 410], [766, 405], [809, 466], [862, 536], [915, 610],
     [967, 720], [1280, 720]], lava);
 
-  const lavaPulse = 0.64 + Math.sin(time * 0.0011) * 0.1;
-  strokeLine([[42, 455], [203, 451], [321, 469], [430, 485], [483, 433]], "#ffd17a", 2, lavaPulse);
-  strokeLine([[1238, 455], [1077, 451], [959, 469], [850, 485], [797, 433]], "#ffd17a", 2, lavaPulse);
-  strokeLine([[52, 650], [232, 641], [327, 613]], "#ffae5b", 2, lavaPulse * 0.72);
-  strokeLine([[1228, 650], [1048, 641], [953, 613]], "#ffae5b", 2, lavaPulse * 0.72);
+  const lavaPulse = (0.64 + Math.sin(time * 0.0011) * 0.1) * (training ? 0.58 : 1);
+  const crustColor = training ? "#b2a884" : "#ffd17a";
+  strokeLine([[42, 455], [203, 451], [321, 469], [430, 485], [483, 433]], crustColor, 2, lavaPulse);
+  strokeLine([[1238, 455], [1077, 451], [959, 469], [850, 485], [797, 433]], crustColor, 2, lavaPulse);
+  strokeLine([[52, 650], [232, 641], [327, 613]], training ? "#8d9f8c" : "#ffae5b", 2, lavaPulse * 0.72);
+  strokeLine([[1228, 650], [1048, 641], [953, 613]], training ? "#8d9f8c" : "#ffae5b", 2, lavaPulse * 0.72);
 
   const path = context.createLinearGradient(0, 400, 0, HEIGHT);
-  path.addColorStop(0, "#45413b");
-  path.addColorStop(0.45, "#373838");
-  path.addColorStop(1, "#242b2d");
+  path.addColorStop(0, training ? "#3d4945" : "#45413b");
+  path.addColorStop(0.45, training ? "#303a38" : "#373838");
+  path.addColorStop(1, training ? "#222a2b" : "#242b2d");
   polygon([[589, 392], [695, 392], [881, 720], [397, 720]], path);
-  strokeLine([[589, 394], [397, 720]], "#ffae66", 3, 0.72);
-  strokeLine([[695, 394], [881, 720]], "#ffae66", 3, 0.72);
-  strokeLine([[589, 394], [397, 720]], "#ff7a3e", 11, 0.13);
-  strokeLine([[695, 394], [881, 720]], "#ff7a3e", 11, 0.13);
+  const pathEdge = training ? "#98b5a3" : "#ffae66";
+  const pathGlow = training ? "#7b9f90" : "#ff7a3e";
+  strokeLine([[589, 394], [397, 720]], pathEdge, 3, 0.72);
+  strokeLine([[695, 394], [881, 720]], pathEdge, 3, 0.72);
+  strokeLine([[589, 394], [397, 720]], pathGlow, 11, 0.13);
+  strokeLine([[695, 394], [881, 720]], pathGlow, 11, 0.13);
 
   for (let index = 1; index <= 9; index += 1) {
     const depth = index / 10;
@@ -1064,7 +1253,7 @@ function drawTubeFloor(time) {
   }
 
   const glow = context.createRadialGradient(642, 484, 10, 642, 484, 380);
-  glow.addColorStop(0, "rgba(255, 111, 48, 0.20)");
+  glow.addColorStop(0, training ? "rgba(152, 187, 143, 0.10)" : "rgba(255, 111, 48, 0.20)");
   glow.addColorStop(1, "rgba(255, 111, 48, 0)");
   context.fillStyle = glow;
   context.fillRect(240, 390, 800, 330);
