@@ -823,11 +823,11 @@ function easeMirrorAlignment() {
   }
 }
 
-function drawLandscape(time) {
+function drawLandscape(time, clockTime = time) {
   updateSolarCollectors(time);
   easeMirrorAlignment();
   updateCollectorReception();
-  updateObjective(time);
+  updateObjective(clockTime);
   drawTubeBackdrop(time);
   drawTubeCeiling();
   drawTubeWalls();
@@ -886,7 +886,7 @@ function requestRender() {
   window.requestAnimationFrame((time) => {
     frameQueued = false;
     context.clearRect(0, 0, WIDTH, HEIGHT);
-    drawLandscape(reducedMotion.matches ? 0 : time);
+    drawLandscape(reducedMotion.matches ? 0 : time, time);
     if (!reducedMotion.matches) {
       requestRender();
     }
@@ -991,6 +991,37 @@ canvas.addEventListener("keydown", (event) => {
   requestRender();
 });
 
+let reducedMotionTimer = null;
+
+function updateMotionPreference() {
+  if (reducedMotion.matches) {
+    if (reducedMotionTimer === null) {
+      reducedMotionTimer = window.setInterval(requestRender, 100);
+    }
+    requestRender();
+    return;
+  }
+
+  if (reducedMotionTimer !== null) {
+    window.clearInterval(reducedMotionTimer);
+    reducedMotionTimer = null;
+  }
+  requestRender();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !objectiveComplete) {
+    objectiveElapsedMs = 0;
+    previousObjectiveFrameTime = null;
+    objectiveClock.firstChild.textContent = formatObjectiveTime(0);
+    objectiveProgressFill.style.width = "0%";
+    objectiveProgress.setAttribute("aria-valuenow", "0");
+    objectiveStatus.textContent = "ALIGN ALL 3 COLLECTORS";
+    missionPanel.classList.remove("is-holding");
+  }
+  requestRender();
+});
+
 announceAim();
-requestRender();
-reducedMotion.addEventListener("change", requestRender);
+updateMotionPreference();
+reducedMotion.addEventListener("change", updateMotionPreference);
