@@ -779,7 +779,7 @@ function updateTutorial() {
         ? "STEP 2 / 2"
         : "STEP 1 / 2";
     stepCopy = objectiveComplete
-      ? "All three collectors stayed at 80% or higher for the full 60 seconds."
+      ? "Training complete. All three collectors held 80%+ for 60 seconds. Level 02 · Finale is unlocked."
       : playerHasAdjustedMirror
         ? "Track all 3 moving collectors. Keep every meter at 80% or higher for 60 continuous seconds."
         : "Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.";
@@ -787,7 +787,7 @@ function updateTutorial() {
     stepLabel = objectiveComplete ? `LEVEL ${level} CLEAR` : "FINAL";
     stepCopy = objectiveComplete
       ? `All three collectors held at 80% or higher for the full ${formatObjectiveTime(config.durationMs)} cycle.`
-      : `Hold all 3 collectors at 80%+ for ${formatObjectiveTime(config.durationMs)}. Watch amber routes: moving eruptions cross the collector track, dim collectors, and buffet nearby mirrors. Track the 3-second shadow.`;
+      : `Hold all 3 collectors at 80%+ for ${formatObjectiveTime(config.durationMs)}. Track the faster figure-eight collector route. Amber vent sweeps buffet nearby mirrors and the 3-second shadow can block reflected beams.`;
   }
   if (tutorialStepLabel.textContent !== stepLabel) {
     tutorialStepLabel.textContent = stepLabel;
@@ -842,8 +842,8 @@ function updateLevelPresentation() {
       : "Level 2 high-pressure finale. Keep all three moving collectors at 80 percent illumination for 24 minutes while basalt vents sweep marked routes across the collector track and a shadow retraces the selected mirror aimpoint's path exactly three seconds later.",
   );
   controlsHelp.textContent = config.tutorial
-    ? "Level 1 is a controlled training room; basalt vent hazards are offline. Three collectors travel around the oval track. Keep each at or above 80 percent illumination for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes."
-    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Amber routes telegraph vents that sweep across the collector track; contact with your selected mirror buffets its aim and dims its beam. The shadow records the selected mirror's aimpoint path, then retraces it with an exact three-second delay; violet trail contact blocks reflected sunlight. CONTACT warnings and pulsing rings identify your selected mirror when either hazard interferes. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt. When the canvas is focused, Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
+    ? "Level 1 is a cool, controlled training chamber with a broad oval collector route, a compact mirror arrangement, and inactive vents. Keep each collector at or above 80 percent for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Level 2 remains locked until this objective is complete. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, arrow keys to aim, Shift for finer control, and Home to reset both axes."
+    : "Level 2 is the high-pressure finale, with a warmer pressure-vault environment, a faster figure-eight collector path, a shifted mirror arrangement, cycling vents, and the 3-second shadow. Keep all collectors at or above 80 percent for 24 minutes; any dip resets the timer. Vent contact buffets the selected mirror. The shadow retraces its recorded aimpoint exactly three seconds later and dims beams it crosses. CONTACT warnings and pulsing rings show interference. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt; Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
 }
 
 function selectLevel(level) {
@@ -1082,7 +1082,7 @@ function drawGeothermalVents(time) {
       context.setLineDash([]);
       context.restore();
 
-      const zoneRadius = VENT_HAZARD_RADIUS;
+      const zoneRadius = currentLevelConfig().hazards.ventRadius;
       context.save();
       context.globalAlpha = isErupting ? 0.13 + vent.strength * 0.09
         : isWarning ? 0.035 + warningPulse * 0.04 : 0.025;
@@ -1218,7 +1218,7 @@ function drawTubeFloor(time) {
   polygon([[0, 410], [514, 405], [471, 466], [418, 536], [365, 610],
     [313, 720], [0, 720]], lava);
   polygon([[1280, 403], [754, 399], [789, 447], [832, 510], [887, 590],
-    [946, 720], [1280, 720]], "rgba(244, 85, 38, 0.18)");
+    [946, 720], [1280, 720]], training ? "rgba(164, 142, 104, 0.08)" : "rgba(244, 85, 38, 0.18)");
   polygon([[1280, 410], [766, 405], [809, 466], [862, 536], [915, 610],
     [967, 720], [1280, 720]], lava);
 
@@ -1310,26 +1310,45 @@ function drawBasaltOutcrops() {
 }
 
 function drawCollectorTrack() {
+  const path = currentLevelConfig().collectorPath;
   context.save();
   context.beginPath();
-  context.ellipse(642, 360, 96, 39, 0, 0, Math.PI * 2);
+  for (let index = 0; index <= 120; index += 1) {
+    const point = collectorPathPoint((index / 120) * Math.PI * 2, path);
+    if (index === 0) {
+      context.moveTo(point.x, point.y);
+    } else {
+      context.lineTo(point.x, point.y);
+    }
+  }
+  context.closePath();
   context.strokeStyle = "rgba(26, 35, 36, 0.92)";
   context.lineWidth = 8;
   context.stroke();
   context.beginPath();
-  context.ellipse(642, 360, 96, 39, 0, 0, Math.PI * 2);
-  context.strokeStyle = "rgba(123, 176, 171, 0.56)";
+  for (let index = 0; index <= 120; index += 1) {
+    const point = collectorPathPoint((index / 120) * Math.PI * 2, path);
+    if (index === 0) {
+      context.moveTo(point.x, point.y);
+    } else {
+      context.lineTo(point.x, point.y);
+    }
+  }
+  context.closePath();
+  context.strokeStyle = path.shape === "figure-eight"
+    ? "rgba(227, 151, 117, 0.72)"
+    : "rgba(123, 176, 171, 0.56)";
   context.lineWidth = 1.5;
   context.setLineDash([7, 6]);
   context.stroke();
   context.setLineDash([]);
 
   for (const angle of [0.4, 2.5, 4.6]) {
-    const x = 642 + Math.cos(angle) * 96;
-    const y = 360 + Math.sin(angle) * 39;
-    const direction = Math.atan2(Math.cos(angle) * 39, -Math.sin(angle) * 96);
+    const point = collectorPathPoint(angle, path);
+    const nextPoint = collectorPathPoint(angle + 0.04, path);
+    const direction = Math.atan2(nextPoint.y - point.y, nextPoint.x - point.x);
     context.save();
-    context.translate(x, y);
+    context.translate(point.x, point.y);
     context.rotate(direction);
     polygon([[5, 0], [-4, -3], [-4, 3]], "#8bcac2");
     context.restore();
@@ -1598,6 +1617,7 @@ function drawShadowHazard(time) {
     return;
   }
 
+  const shadowRadius = currentLevelConfig().hazards.shadowRadius;
   const pulse = 0.82 + Math.sin(time * 0.006) * 0.12;
   if (trailingShadow.path.length > 1) {
     context.save();
@@ -1628,7 +1648,7 @@ function drawShadowHazard(time) {
 
   const gradient = context.createRadialGradient(
     trailingShadow.x, trailingShadow.y, 2,
-    trailingShadow.x, trailingShadow.y, SHADOW_HAZARD_RADIUS,
+    trailingShadow.x, trailingShadow.y, shadowRadius,
   );
   gradient.addColorStop(0, `rgba(11, 12, 25, ${0.88 * pulse})`);
   gradient.addColorStop(0.62, `rgba(32, 24, 48, ${0.68 * pulse})`);
@@ -1637,7 +1657,7 @@ function drawShadowHazard(time) {
   context.beginPath();
   context.ellipse(
     trailingShadow.x, trailingShadow.y,
-    SHADOW_HAZARD_RADIUS, SHADOW_HAZARD_RADIUS * 0.68,
+    shadowRadius, shadowRadius * 0.68,
     Math.sin(time * 0.001) * 0.12, 0, Math.PI * 2,
   );
   context.fill();
@@ -1648,7 +1668,7 @@ function drawShadowHazard(time) {
   context.beginPath();
   context.ellipse(
     trailingShadow.x, trailingShadow.y,
-    SHADOW_HAZARD_RADIUS * 0.76, SHADOW_HAZARD_RADIUS * 0.48,
+    shadowRadius * 0.76, shadowRadius * 0.48,
     0, 0, Math.PI * 2,
   );
   context.strokeStyle = "#c3a6e9";
@@ -1658,7 +1678,7 @@ function drawShadowHazard(time) {
   context.fillStyle = "#eee0ff";
   context.font = "bold 8px Consolas, monospace";
   context.textAlign = "center";
-  context.fillText("3S ECHO · RETRACING", trailingShadow.x, trailingShadow.y - SHADOW_HAZARD_RADIUS - 5);
+  context.fillText("3S ECHO · RETRACING", trailingShadow.x, trailingShadow.y - shadowRadius - 5);
   context.restore();
 }
 
