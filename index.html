@@ -15,11 +15,17 @@
           id="game-canvas"
           width="1280"
           height="720"
-          role="img"
-          aria-label="Basalt lava tube with geothermal fissures, a marked path, and heliostat assemblies reflecting heat toward a central receiver."
+          role="application"
+          tabindex="0"
+          aria-label="Interactive basalt lava tube. Drag an active heliostat mirror up or down to adjust its mount, or focus the scene and use the up and down arrow keys."
+          aria-describedby="mirror-controls-help"
         >
           A basalt lava tube with glowing geothermal fissures, a marked path, and reflective heliostat arrays.
         </canvas>
+        <p class="screen-reader-only" id="mirror-controls-help">
+          Select a mirror by clicking or tapping it. Drag up or down to adjust its tilt. When the scene is focused, use the up and down arrow keys to adjust the selected mirror, or press Home to reset its angle.
+        </p>
+        <p class="screen-reader-only" id="mirror-live-status" aria-live="polite"></p>
 
         <header class="topbar">
           <div class="brand">
@@ -80,6 +86,13 @@
         </aside>
 
         <div class="scene-label"><span class="live-dot"></span> LAVA TUBE 04 <span class="label-divider">/</span> 4,820 M ALT</div>
+        <div class="interaction-hint" aria-hidden="true">
+          <span class="drag-icon">↕</span>
+          <span>DRAG MIRRORS TO AIM</span>
+          <span class="hint-divider">·</span>
+          <span>↑ ↓</span>
+          <span class="aim-readout" id="aim-readout">A1 · 0°</span>
+        </div>
 
         <section class="bottom-hud" aria-label="Heliostat field status">
           <div class="receiver-status glass-panel">

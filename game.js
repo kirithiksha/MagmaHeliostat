@@ -15,6 +15,40 @@ if (!context) {
 const WIDTH = 1280;
 const HEIGHT = 720;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const mirrors = [
+  { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, adjustment: 0, active: true },
+  { id: "A2", x: 770, y: 405, scale: 0.34, phase: 1.1, adjustment: 0, active: true },
+  { id: "A3", x: 446, y: 454, scale: 0.45, phase: 2.2, adjustment: 0, active: true },
+  { id: "A4", x: 838, y: 454, scale: 0.45, phase: 3.3, adjustment: 0, active: true },
+  { id: "A5", x: 925, y: 470, scale: 0.4, phase: 4.1, adjustment: 0, active: false },
+  { id: "A6", x: 348, y: 548, scale: 0.64, phase: 4.8, adjustment: 0, active: true },
+  { id: "A7", x: 930, y: 548, scale: 0.64, phase: 5.5, adjustment: 0, active: true },
+  { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, adjustment: 0, active: true },
+  { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, adjustment: 0, active: false },
+];
+const aimReadout = document.getElementById("aim-readout");
+const liveStatus = document.getElementById("mirror-live-status");
+let selectedMirror = mirrors[0];
+let hoveredMirror = null;
+let dragState = null;
+let frameQueued = false;
+
+if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)) {
+  throw new Error("Required heliostat interaction status elements were not found.");
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function angleDegrees(mirror) {
+  return Math.round((mirror.adjustment * 180) / Math.PI);
+}
+
+function announceAim() {
+  aimReadout.textContent = `${selectedMirror.id} · ${angleDegrees(selectedMirror)}°`;
+  liveStatus.textContent = `Mirror ${selectedMirror.id}, ${angleDegrees(selectedMirror)} degrees.`;
+}
 
 function polygon(points, fillStyle) {
   context.beginPath();
