@@ -244,6 +244,56 @@ function drawTubeFloor(time) {
   context.fillRect(240, 390, 800, 330);
 }
 
+function drawBasaltOutcrops() {
+  const bank = [[0, 405], [69, 407], [112, 423], [159, 428], [189, 451],
+    [222, 474], [245, 511], [276, 538], [305, 578], [282, 610],
+    [248, 640], [205, 655], [0, 668]];
+  polygon(bank, "#222726");
+  polygon(bank.map(([x, y]) => [WIDTH - x, y]), "#222726");
+  polygon([[0, 431], [70, 430], [112, 447], [155, 449], [187, 472],
+    [218, 495], [236, 526], [269, 549], [279, 581], [245, 603],
+    [212, 626], [0, 639]], "#2c302e");
+  polygon([[0, 431], [70, 430], [112, 447], [155, 449], [187, 472],
+    [218, 495], [236, 526], [269, 549], [279, 581], [245, 603],
+    [212, 626], [0, 639]].map(([x, y]) => [WIDTH - x, y]), "#2c302e");
+  strokeLine([[0, 405], [69, 407], [112, 423], [159, 428], [189, 451],
+    [222, 474], [245, 511]], "#75604e", 2, 0.48);
+  strokeLine([[1280, 405], [1211, 407], [1168, 423], [1121, 428], [1091, 451],
+    [1058, 474], [1035, 511]], "#75604e", 2, 0.48);
+  strokeLine([[36, 464], [91, 475], [108, 493]], "#151a19", 3, 0.82);
+  strokeLine([[91, 475], [109, 460], [139, 465]], "#151a19", 2, 0.82);
+  strokeLine([[1244, 464], [1189, 475], [1172, 493]], "#151a19", 3, 0.82);
+  strokeLine([[1189, 475], [1171, 460], [1141, 465]], "#151a19", 2, 0.82);
+
+  const outcrops = [
+    [88, 456, 0.84], [187, 492, 1.02], [282, 451, 0.76],
+    [342, 538, 1.12], [405, 478, 0.68],
+  ];
+
+  for (const [x, y, scale] of outcrops) {
+    for (const side of [-1, 1]) {
+      const centerX = side === -1 ? x : WIDTH - x;
+      const points = [[-48, -3], [-31, -22], [-8, -17], [9, -29],
+        [35, -18], [49, -2], [38, 14], [4, 21], [-38, 13]]
+        .map(([offsetX, offsetY]) => [centerX + offsetX * scale, y + offsetY * scale]);
+      polygon(points, "#282b29");
+      polygon(
+        [[centerX - 31 * scale, y - 15 * scale], [centerX - 8 * scale, y - 17 * scale],
+          [centerX + 9 * scale, y - 29 * scale], [centerX + 35 * scale, y - 18 * scale],
+          [centerX + 3 * scale, y - 7 * scale]],
+        "#42413b",
+      );
+      strokeLine([[centerX - 31 * scale, y - 15 * scale], [centerX - 8 * scale, y - 17 * scale],
+        [centerX + 9 * scale, y - 29 * scale]], "#88715b", 1, 0.3);
+    }
+  }
+
+  strokeLine([[34, 480], [68, 492], [81, 508]], "#ff8b49", 2, 0.48);
+  strokeLine([[1245, 480], [1212, 492], [1197, 508]], "#ff8b49", 2, 0.48);
+  strokeLine([[194, 549], [217, 560], [226, 575]], "#ff7540", 2, 0.38);
+  strokeLine([[1086, 549], [1063, 560], [1054, 575]], "#ff7540", 2, 0.38);
+}
+
 function drawCollector(x, y, scale, tilt, active = true) {
   context.save();
   context.translate(x, y);
@@ -332,6 +382,7 @@ function drawLandscape(time) {
   drawTubeCeiling();
   drawTubeWalls();
   drawTubeFloor(time);
+  drawBasaltOutcrops();
   drawGeothermalVents(time);
   drawLightPaths(time);
   drawReceiver(time);
