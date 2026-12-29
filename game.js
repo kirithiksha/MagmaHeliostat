@@ -15,9 +15,13 @@ if (!context) {
 const WIDTH = 1280;
 const HEIGHT = 720;
 const SUN_POSITION = { x: 642, y: 220 };
-const CURRENT_LEVEL = 1;
+const LEVEL_CONFIGS = {
+  1: { name: "CONTROLLED TRAINING ROOM", durationMs: 60_000, tutorial: true, ventsEnabled: false, shadowEnabled: false },
+  2: { name: "HIGH PRESSURE FINALE", durationMs: 24 * 60_000, tutorial: false, ventsEnabled: true, shadowEnabled: true },
+};
+const SHADOW_DELAY_MS = 3_000;
+const SHADOW_HAZARD_RADIUS = 36;
 const MIN_ILLUMINATION_PERCENT = 80;
-const OBJECTIVE_DURATION_MS = 60_000;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const mirrors = [
   { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, collector: 1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
@@ -40,6 +44,8 @@ const basaltVents = [
   { id: "V3", x: 365, y: 589, scale: 0.52, startDelay: 17_000, endX: 292, endY: 573, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 365, plumeY: 589 },
   { id: "V4", x: 930, y: 580, scale: 0.55, startDelay: 24_000, endX: 838, endY: 433, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 930, plumeY: 580 },
 ];
+const shadowPathHistory = [];
+const trailingShadow = { active: false, x: 0, y: 0 };
 const solarCollectors = [
   { id: "C1", x: 642, y: 360, phase: 0, scale: 0.82, receiving: false },
   { id: "C2", x: 642, y: 360, phase: (Math.PI * 2) / 3, scale: 0.82, receiving: false },
@@ -55,8 +61,25 @@ const objectiveStatus = document.getElementById("objective-status");
 const missionPanel = document.querySelector(".mission-panel");
 const completionBanner = document.getElementById("completion-banner");
 const ventStatus = document.getElementById("vent-status");
+const shadowStatus = document.getElementById("shadow-status");
 const tutorialStepLabel = document.getElementById("tutorial-step-label");
 const tutorialStepCopy = document.getElementById("tutorial-step-copy");
+const levelSelect = document.getElementById("level-select");
+const roomHeader = document.getElementById("room-header");
+const missionKicker = document.getElementById("mission-kicker");
+const objectiveTitle = document.getElementById("objective-title");
+const objectiveTotal = document.getElementById("objective-total");
+const controlsHelp = document.getElementById("mirror-controls-help");
+const sceneRoomName = document.getElementById("scene-room-name");
+const sceneRoomDetail = document.getElementById("scene-room-detail");
+const environmentAirflowLabel = document.getElementById("environment-airflow-label");
+const environmentAirflowValue = document.getElementById("environment-airflow-value");
+const environmentConditionLabel = document.getElementById("environment-condition-label");
+const environmentConditionValue = document.getElementById("environment-condition-value");
+const shadowLegend = document.getElementById("shadow-legend");
+const completionKicker = document.getElementById("completion-kicker");
+const completionTitle = document.getElementById("completion-title");
+const completionCopy = document.getElementById("completion-copy");
 let selectedMirror = controllableMirrors[0];
 let hoveredMirror = null;
 let dragState = null;
@@ -66,13 +89,23 @@ let previousObjectiveFrameTime = null;
 let objectiveComplete = false;
 let lossNoticeUntil = 0;
 let tutorialHasAdjustedMirror = false;
+let currentLevel = 1;
+let levelStartedAt = performance.now();
 
 if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(objectiveClock instanceof HTMLElement) || !(objectiveProgress instanceof HTMLElement)
   || !(objectiveProgressFill instanceof HTMLElement) || !(objectiveStatus instanceof HTMLElement)
   || !(missionPanel instanceof HTMLElement) || !(completionBanner instanceof HTMLElement)
   || !(ventStatus instanceof HTMLElement) || !(tutorialStepLabel instanceof HTMLElement)
-  || !(tutorialStepCopy instanceof HTMLElement)) {
+  || !(tutorialStepCopy instanceof HTMLElement) || !(shadowStatus instanceof HTMLElement)
+  || !(levelSelect instanceof HTMLSelectElement) || !(roomHeader instanceof HTMLElement)
+  || !(missionKicker instanceof HTMLElement) || !(objectiveTitle instanceof HTMLElement)
+  || !(objectiveTotal instanceof HTMLElement) || !(controlsHelp instanceof HTMLElement)
+  || !(sceneRoomName instanceof HTMLElement) || !(sceneRoomDetail instanceof HTMLElement)
+  || !(environmentAirflowLabel instanceof HTMLElement) || !(environmentAirflowValue instanceof HTMLElement)
+  || !(environmentConditionLabel instanceof HTMLElement) || !(environmentConditionValue instanceof HTMLElement)
+  || !(shadowLegend instanceof HTMLElement) || !(completionKicker instanceof HTMLElement)
+  || !(completionTitle instanceof HTMLElement) || !(completionCopy instanceof HTMLElement)) {
   throw new Error("Required heliostat gameplay interface elements were not found.");
 }
 
@@ -91,6 +124,14 @@ for (const collector of solarCollectors) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+function currentLevelConfig() {
+  const config = LEVEL_CONFIGS[currentLevel];
+  if (!config) {
+    throw new Error(`Configuration for level ${currentLevel} is unavailable.`);
+  }
+  return config;
 }
 
 function angleDegrees(angle) {
@@ -120,7 +161,8 @@ function updateSolarCollectors(time) {
 }
 
 function updateVentHazards(time) {
-  if (CURRENT_LEVEL === 1) {
+  const config = currentLevelConfig();
+  if (!config.ventsEnabled || reducedMotion.matches) {
     for (const vent of basaltVents) {
       vent.state = "dormant";
       vent.progress = 0;
@@ -132,9 +174,13 @@ function updateVentHazards(time) {
       mirror.ventSeverity = 0;
       mirror.ventDeflection = 0;
     }
-    ventStatus.classList.remove("is-warning", "is-erupting", "is-cooling");
-    ventStatus.classList.add("is-quiet", "is-disabled");
-    const statusText = "CYCLE LOCKED · SAFE ROOM";
+    ventStatus.classList.remove("is-warning", "is-erupting", "is-cooling", "is-disabled");
+    ventStatus.classList.add("is-quiet");
+    const disabled = !config.ventsEnabled;
+    const statusText = disabled
+      ? "CYCLE LOCKED · SAFE ROOM"
+      : "CYCLE PAUSED · REDUCED MOTION";
+    ventStatus.classList.toggle("is-disabled", disabled);
     if (ventStatus.textContent !== statusText) {
       ventStatus.textContent = statusText;
     }
@@ -221,6 +267,70 @@ function updateVentHazards(time) {
   }
 }
 
+function updateShadowHazard(time) {
+  const config = currentLevelConfig();
+  if (!config.shadowEnabled) {
+    trailingShadow.active = false;
+    shadowStatus.hidden = true;
+    shadowPathHistory.length = 0;
+    return;
+  }
+
+  shadowStatus.hidden = false;
+  if (reducedMotion.matches) {
+    trailingShadow.active = false;
+    shadowPathHistory.length = 0;
+    shadowStatus.textContent = "SHADOW PAUSED · REDUCED MOTION";
+    return;
+  }
+
+  const delayedTime = time - SHADOW_DELAY_MS;
+  let earlierPoint = null;
+  let laterPoint = null;
+  for (const point of shadowPathHistory) {
+    if (point.time <= delayedTime) {
+      earlierPoint = point;
+    } else {
+      laterPoint = point;
+      break;
+    }
+  }
+
+  if (!earlierPoint || !laterPoint) {
+    trailingShadow.active = false;
+  } else {
+    const interval = laterPoint.time - earlierPoint.time;
+    const progress = interval > 0 ? (delayedTime - earlierPoint.time) / interval : 0;
+    trailingShadow.x = earlierPoint.x + (laterPoint.x - earlierPoint.x) * progress;
+    trailingShadow.y = earlierPoint.y + (laterPoint.y - earlierPoint.y) * progress;
+    trailingShadow.active = true;
+  }
+
+  const statusText = trailingShadow.active
+    ? "SHADOW ECHO ACTIVE · 3S TRAIL"
+    : "SHADOW ECHO FORMING · 3S DELAY";
+  if (shadowStatus.textContent !== statusText) {
+    shadowStatus.textContent = statusText;
+  }
+}
+
+function recordShadowAimpoint(time) {
+  if (!currentLevelConfig().shadowEnabled || reducedMotion.matches || !selectedMirror.beam) {
+    return;
+  }
+
+  const lastPoint = shadowPathHistory[shadowPathHistory.length - 1];
+  if (lastPoint && (time <= lastPoint.time || time - lastPoint.time < 16)) {
+    return;
+  }
+  const aimpoint = selectedMirror.beam.closestPoint;
+  shadowPathHistory.push({ time, x: aimpoint.x, y: aimpoint.y });
+  const oldestNeededTime = time - SHADOW_DELAY_MS - 250;
+  while (shadowPathHistory.length > 2 && shadowPathHistory[1].time < oldestNeededTime) {
+    shadowPathHistory.shift();
+  }
+}
+
 function requiredMirrorAngle(mirror, target) {
   const point = mirrorCenter(mirror);
   const incomingX = point.x - SUN_POSITION.x;
@@ -236,6 +346,20 @@ function requiredMirrorAngle(mirror, target) {
 
 function mirrorSurfaceAngle(mirror) {
   return mirror.baseAngle + mirror.visualElevation + mirror.visualAzimuth * 0.55 + mirror.ventDeflection;
+}
+
+function shadowCoverageForRay(point, direction, rayDistance) {
+  if (!trailingShadow.active || rayDistance <= 0) {
+    return 0;
+  }
+
+  const toShadowX = trailingShadow.x - point.x;
+  const toShadowY = trailingShadow.y - point.y;
+  const alongRay = clamp(toShadowX * direction.x + toShadowY * direction.y, 0, rayDistance);
+  const nearestX = point.x + direction.x * alongRay;
+  const nearestY = point.y + direction.y * alongRay;
+  const distance = Math.hypot(trailingShadow.x - nearestX, trailingShadow.y - nearestY);
+  return clamp(1 - distance / SHADOW_HAZARD_RADIUS, 0, 1);
 }
 
 function reflectedBeamFor(mirror) {
@@ -269,7 +393,10 @@ function reflectedBeamFor(mirror) {
   const geometricIntensity = distanceAlong > 0
     ? clamp(1 - (missDistance / captureRadius) ** 2, 0, 1)
     : 0;
-  const intensity = geometricIntensity * (1 - mirror.ventSeverity * 0.18);
+  const shadowCoverage = shadowCoverageForRay(point, direction, distanceAlong);
+  const intensity = geometricIntensity
+    * (1 - mirror.ventSeverity * 0.18)
+    * (1 - shadowCoverage * 0.82);
   const rayLength = distanceAlong > 0
     ? clamp(distanceAlong + 18, 90, 420)
     : 340;
@@ -347,7 +474,9 @@ function updateObjective(time) {
     return;
   }
 
-  const awaitingTutorialAim = CURRENT_LEVEL === 1 && !tutorialHasAdjustedMirror;
+  const config = currentLevelConfig();
+  const objectiveDurationMs = config.durationMs;
+  const awaitingTutorialAim = config.tutorial && !tutorialHasAdjustedMirror;
   const allCollectorsLit = !awaitingTutorialAim && solarCollectors.every(
     (collector) => collector.illumination >= MIN_ILLUMINATION_PERCENT,
   );
@@ -371,41 +500,51 @@ function updateObjective(time) {
       previousObjectiveFrameTime = time;
     } else {
       const frameDelta = Math.max(0, Math.min(time - previousObjectiveFrameTime, 100));
-      objectiveElapsedMs = Math.min(OBJECTIVE_DURATION_MS, objectiveElapsedMs + frameDelta);
+      objectiveElapsedMs = Math.min(objectiveDurationMs, objectiveElapsedMs + frameDelta);
       previousObjectiveFrameTime = time;
     }
     missionPanel.classList.add("is-holding");
     objectiveStatus.textContent = objectiveElapsedMs > 0
       ? "SUNLIGHT MAINTAINED"
-      : "LIGHT LOCKED · HOLD FOR 01:00";
+      : `LIGHT LOCKED · HOLD FOR ${formatObjectiveTime(objectiveDurationMs)}`;
   }
 
   const elapsedSeconds = Math.floor(objectiveElapsedMs / 1000);
   objectiveClock.firstChild.textContent = formatObjectiveTime(objectiveElapsedMs);
-  objectiveProgressFill.style.width = `${(objectiveElapsedMs / OBJECTIVE_DURATION_MS) * 100}%`;
+  objectiveProgressFill.style.width = `${(objectiveElapsedMs / objectiveDurationMs) * 100}%`;
   objectiveProgress.setAttribute("aria-valuenow", String(elapsedSeconds));
 
-  if (objectiveElapsedMs >= OBJECTIVE_DURATION_MS) {
+  if (objectiveElapsedMs >= objectiveDurationMs) {
     objectiveComplete = true;
     missionPanel.classList.remove("is-holding");
     missionPanel.classList.add("is-complete");
-    objectiveStatus.textContent = `LEVEL ${String(CURRENT_LEVEL).padStart(2, "0")} COMPLETE`;
+    objectiveStatus.textContent = `LEVEL ${String(currentLevel).padStart(2, "0")} COMPLETE`;
     completionBanner.hidden = false;
   }
 }
 
 function updateTutorial() {
-  const level = String(CURRENT_LEVEL).padStart(2, "0");
-  const stepLabel = objectiveComplete
-    ? `LEVEL ${level} CLEAR`
-    : tutorialHasAdjustedMirror
-      ? "STEP 2 / 2"
-      : "STEP 1 / 2";
-  const stepCopy = objectiveComplete
-    ? "All three collectors stayed at 80% or higher for the full 60 seconds."
-    : tutorialHasAdjustedMirror
-      ? "Track all 3 moving collectors. Keep every meter at 80% or higher for 60 continuous seconds."
-      : "Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.";
+  const config = currentLevelConfig();
+  const level = String(currentLevel).padStart(2, "0");
+  let stepLabel;
+  let stepCopy;
+  if (config.tutorial) {
+    stepLabel = objectiveComplete
+      ? `LEVEL ${level} CLEAR`
+      : tutorialHasAdjustedMirror
+        ? "STEP 2 / 2"
+        : "STEP 1 / 2";
+    stepCopy = objectiveComplete
+      ? "All three collectors stayed at 80% or higher for the full 60 seconds."
+      : tutorialHasAdjustedMirror
+        ? "Track all 3 moving collectors. Keep every meter at 80% or higher for 60 continuous seconds."
+        : "Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.";
+  } else {
+    stepLabel = objectiveComplete ? `LEVEL ${level} CLEAR` : "FINAL OBJECTIVE";
+    stepCopy = objectiveComplete
+      ? "All three collectors held at 80% or higher for the full 24:00 cycle."
+      : "Hold all 3 collectors at 80%+ for 24:00. Cycle the vents and watch the 3-second shadow trail.";
+  }
   if (tutorialStepLabel.textContent !== stepLabel) {
     tutorialStepLabel.textContent = stepLabel;
   }

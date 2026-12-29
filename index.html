@@ -31,15 +31,18 @@
           <div class="brand">
             <span class="brand-mark" aria-hidden="true"><span></span></span>
             <div>
-              <p class="eyebrow">TUTORIAL CHAMBER <span>·</span> LEVEL 01</p>
+              <p class="eyebrow" id="room-header">TUTORIAL CHAMBER <span>·</span> LEVEL 01</p>
               <h1>MAGMA <span>HELIOSTAT</span></h1>
             </div>
           </div>
           <div class="top-status">
             <div class="status-pill"><span class="live-dot"></span> GRID ONLINE</div>
             <div class="cycle">
-              <span class="eyebrow">TRAINING MODE</span>
-              <strong>LEVEL 01 <span>/ CONTROLLED</span></strong>
+              <label class="eyebrow" for="level-select">SELECT LEVEL</label>
+              <select class="level-select" id="level-select" aria-label="Select game level">
+                <option value="1">01 · TRAINING</option>
+                <option value="2">02 · FINALE</option>
+              </select>
             </div>
             <div class="crew-badge"><span>✦</span> 03</div>
           </div>
@@ -47,14 +50,14 @@
 
         <aside class="mission-panel glass-panel">
           <div class="panel-heading">
-            <span class="eyebrow">LEVEL 01 TUTORIAL</span>
+            <span class="eyebrow" id="mission-kicker">LEVEL 01 TUTORIAL</span>
             <span class="mission-number" id="tutorial-step-label">STEP 1 / 2</span>
           </div>
-          <h2>Hold the<br>Solar Line</h2>
+          <h2 id="objective-title">Hold the<br>Solar Line</h2>
           <p class="panel-copy" id="tutorial-step-copy" aria-live="polite" aria-atomic="true">Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.</p>
           <div class="progress-label">
             <span>SUSTAINED TIME</span>
-            <strong id="objective-clock">00:00<span class="objective-total"> / 01:00</span></strong>
+            <strong id="objective-clock">00:00<span class="objective-total" id="objective-total"> / 01:00</span></strong>
           </div>
           <div class="progress-track" id="objective-progress" role="progressbar" aria-label="Continuous objective time" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0">
             <span id="objective-progress-fill"></span>
@@ -65,6 +68,7 @@
           </div>
           <div class="objective-status" id="objective-status" role="status" aria-live="polite">ALIGN ALL 3 COLLECTORS</div>
           <div class="vent-status is-quiet" id="vent-status" role="status" aria-live="polite">NO PRESSURE BUILD-UP</div>
+          <div class="shadow-status" id="shadow-status" role="status" aria-live="polite" hidden>TRACE FORMING · 3 SEC DELAY</div>
         </aside>
 
         <aside class="telemetry-panel glass-panel">
@@ -89,7 +93,7 @@
           <div class="telemetry-foot"><span>PREV. CYCLE</span><strong>71.2 MW</strong></div>
         </aside>
 
-        <div class="scene-label"><span class="live-dot"></span> TRAINING ROOM 01 <span class="label-divider">/</span> VENTS OFFLINE</div>
+        <div class="scene-label"><span class="live-dot"></span> <span id="scene-room-name">TRAINING ROOM 01</span> <span class="label-divider">/</span> <span id="scene-room-detail">VENTS OFFLINE</span></div>
         <div class="interaction-hint" aria-hidden="true">
           <span class="drag-icon">↔↕</span>
           <span>DRAG: YAW / TILT</span>
@@ -105,6 +109,7 @@
           <span><i class="sunlight-line"></i> SUNLIGHT IN</span>
           <span><i class="reflected-line"></i> REFLECTED TO COLLECTORS</span>
           <span><i class="collector-track-line"></i> COLLECTOR TRACK</span>
+          <span id="shadow-legend" hidden><i class="shadow-trail-line"></i> 3S SHADOW TRAIL</span>
         </div>
 
         <section class="bottom-hud" aria-label="Heliostat field status">
@@ -148,17 +153,17 @@
           </div>
           <div class="environment-status">
             <span class="wind-icon" aria-hidden="true">≋</span>
-            <div><span class="eyebrow">ROOM AIRFLOW</span><strong>LOW</strong></div>
+            <div><span class="eyebrow" id="environment-airflow-label">ROOM AIRFLOW</span><strong id="environment-airflow-value">LOW</strong></div>
             <span class="env-divider"></span>
-            <div class="weather"><span class="eyebrow">VENT CYCLE</span><strong><i></i> OFFLINE</strong></div>
+            <div class="weather"><span class="eyebrow" id="environment-condition-label">VENT CYCLE</span><strong><i></i> <span id="environment-condition-value">OFFLINE</span></strong></div>
           </div>
         </section>
         <div class="corner-coordinates">SIMULATION <span>·</span> TRAINING BAY 01</div>
         <div class="completion-banner" id="completion-banner" role="status" aria-live="assertive" hidden>
           <span class="completion-emblem" aria-hidden="true">✓</span>
-          <span class="eyebrow">LEVEL 01 CLEAR</span>
-          <strong>Tutorial complete</strong>
-          <p>All three collectors stayed at 80% or higher for 60 seconds.</p>
+          <span class="eyebrow" id="completion-kicker">LEVEL 01 CLEAR</span>
+          <strong id="completion-title">Tutorial complete</strong>
+          <p id="completion-copy">All three collectors stayed at 80% or higher for 60 seconds.</p>
         </div>
       </section>
     </main>
