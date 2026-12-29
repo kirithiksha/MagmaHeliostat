@@ -405,6 +405,13 @@ h1 span {
   color: #ffb183;
 }
 
+.vent-status.is-contact {
+  border-left-color: #ff523e;
+  background: rgba(157, 48, 37, 0.34);
+  color: #ffd2be;
+  box-shadow: inset 0 0 12px rgba(255, 87, 57, 0.12);
+}
+
 .vent-status.is-cooling {
   border-left-color: #aa7753;
   color: #d4aa85;
@@ -444,6 +451,13 @@ h1 span {
   border-left-color: #c09aea;
   background: rgba(72, 45, 111, 0.3);
   color: #e0cbff;
+}
+
+.shadow-status.is-contact {
+  border-left-color: #e1b4ff;
+  background: rgba(101, 57, 137, 0.42);
+  color: #f0dcff;
+  box-shadow: inset 0 0 12px rgba(195, 154, 234, 0.15);
 }
 
 .shadow-status.is-paused {
