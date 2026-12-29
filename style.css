@@ -214,6 +214,19 @@ h1 span {
   gap: 3px;
 }
 
+.level-select {
+  min-width: 132px;
+  padding: 5px 7px;
+  border: 1px solid rgba(255, 154, 85, 0.32);
+  border-radius: 2px;
+  outline-color: var(--orange);
+  background: rgba(17, 22, 27, 0.86);
+  color: #f0e8df;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
 .cycle strong {
   font-family: var(--mono);
   font-size: 12px;
@@ -405,6 +418,47 @@ h1 span {
 
 .vent-status.is-disabled::before {
   color: #8bd2a7;
+}
+
+.shadow-status {
+  display: flex;
+  min-height: 21px;
+  align-items: center;
+  margin-top: 6px;
+  padding: 5px 7px;
+  border-left: 2px solid #9474bc;
+  background: rgba(68, 48, 94, 0.2);
+  color: #cbb4eb;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.045em;
+}
+
+.shadow-status::before {
+  margin-right: 7px;
+  color: #a98bce;
+  content: "SHADOW";
+}
+
+.shadow-status.is-active {
+  border-left-color: #c09aea;
+  background: rgba(72, 45, 111, 0.3);
+  color: #e0cbff;
+}
+
+.shadow-status.is-paused {
+  border-left-color: #69736e;
+  background: rgba(255, 255, 255, 0.035);
+  color: #aab2ad;
+}
+
+.shadow-status.is-paused::before {
+  color: #89938d;
+}
+
+.shadow-status[hidden],
+#shadow-legend[hidden] {
+  display: none;
 }
 
 .completion-banner {
@@ -639,6 +693,10 @@ h1 span {
 
 .collector-track-line {
   border-top: 2px dotted #8bcac2;
+}
+
+.shadow-trail-line {
+  border-top: 2px dotted #c3a6e9;
 }
 
 .sunlight-line::after,
@@ -1078,9 +1136,26 @@ h1 span {
   }
 
   .status-pill,
-  .cycle,
   .crew-badge {
     display: none;
+  }
+
+  .cycle {
+    gap: 0;
+  }
+
+  .cycle .eyebrow {
+    display: none;
+  }
+
+  .level-select {
+    min-width: 96px;
+    padding: 5px 4px;
+    font-size: 8px;
+  }
+
+  .top-status {
+    gap: 6px;
   }
 
   .top-status::after {

@@ -272,6 +272,7 @@ function updateShadowHazard(time) {
   if (!config.shadowEnabled) {
     trailingShadow.active = false;
     shadowStatus.hidden = true;
+    shadowStatus.classList.remove("is-active", "is-paused");
     shadowPathHistory.length = 0;
     return;
   }
@@ -280,9 +281,12 @@ function updateShadowHazard(time) {
   if (reducedMotion.matches) {
     trailingShadow.active = false;
     shadowPathHistory.length = 0;
+    shadowStatus.classList.remove("is-active");
+    shadowStatus.classList.add("is-paused");
     shadowStatus.textContent = "SHADOW PAUSED · REDUCED MOTION";
     return;
   }
+  shadowStatus.classList.remove("is-paused");
 
   const delayedTime = time - SHADOW_DELAY_MS;
   let earlierPoint = null;
@@ -309,6 +313,7 @@ function updateShadowHazard(time) {
   const statusText = trailingShadow.active
     ? "SHADOW ECHO ACTIVE · 3S TRAIL"
     : "SHADOW ECHO FORMING · 3S DELAY";
+  shadowStatus.classList.toggle("is-active", trailingShadow.active);
   if (shadowStatus.textContent !== statusText) {
     shadowStatus.textContent = statusText;
   }
@@ -540,10 +545,10 @@ function updateTutorial() {
         ? "Track all 3 moving collectors. Keep every meter at 80% or higher for 60 continuous seconds."
         : "Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.";
   } else {
-    stepLabel = objectiveComplete ? `LEVEL ${level} CLEAR` : "FINAL OBJECTIVE";
+    stepLabel = objectiveComplete ? `LEVEL ${level} CLEAR` : "FINAL";
     stepCopy = objectiveComplete
-      ? "All three collectors held at 80% or higher for the full 24:00 cycle."
-      : "Hold all 3 collectors at 80%+ for 24:00. Cycle the vents and watch the 3-second shadow trail.";
+      ? `All three collectors held at 80% or higher for the full ${formatObjectiveTime(config.durationMs)} cycle.`
+      : `Hold all 3 collectors at 80%+ for ${formatObjectiveTime(config.durationMs)}. Cycle the vents and watch the 3-second shadow trail.`;
   }
   if (tutorialStepLabel.textContent !== stepLabel) {
     tutorialStepLabel.textContent = stepLabel;
@@ -554,6 +559,84 @@ function updateTutorial() {
 }
 
 initializeMirrorAlignment();
+
+function updateLevelPresentation() {
+  const config = currentLevelConfig();
+  const level = String(currentLevel).padStart(2, "0");
+  const duration = formatObjectiveTime(config.durationMs);
+  levelSelect.value = String(currentLevel);
+  roomHeader.textContent = config.tutorial
+    ? `TUTORIAL CHAMBER · LEVEL ${level}`
+    : `HIGH PRESSURE FINALE · LEVEL ${level}`;
+  missionKicker.textContent = config.tutorial ? `LEVEL ${level} TUTORIAL` : `LEVEL ${level} FINALE`;
+  objectiveTitle.textContent = config.tutorial ? "Hold the Solar Line" : "High-Pressure Finale";
+  objectiveTotal.textContent = ` / ${duration}`;
+  objectiveProgress.setAttribute("aria-valuemax", String(config.durationMs / 1000));
+  sceneRoomName.textContent = config.tutorial ? "TRAINING ROOM 01" : "BASALT CRUST FINALE";
+  sceneRoomDetail.textContent = config.tutorial ? "VENTS OFFLINE" : "VENTS CYCLING";
+  environmentAirflowLabel.textContent = config.tutorial ? "ROOM AIRFLOW" : "PRESSURE";
+  environmentAirflowValue.textContent = config.tutorial ? "LOW" : "HIGH";
+  environmentConditionLabel.textContent = config.tutorial ? "VENT CYCLE" : "SHADOW TRAIL";
+  environmentConditionValue.textContent = config.tutorial ? "OFFLINE" : "3 SEC ECHO";
+  shadowStatus.hidden = !config.shadowEnabled;
+  shadowLegend.hidden = !config.shadowEnabled;
+  completionKicker.textContent = `LEVEL ${level} CLEAR`;
+  completionTitle.textContent = config.tutorial ? "Tutorial complete" : "Finale complete";
+  completionCopy.textContent = config.tutorial
+    ? `All three collectors stayed at 80% or higher for ${duration}.`
+    : `All three collectors held at 80% or higher for the full ${duration} cycle.`;
+  canvas.setAttribute(
+    "aria-label",
+    config.tutorial
+      ? "Level 1 controlled heliostat training room with moving collectors. Keep all three collectors at 80 percent illumination for 60 seconds; vent hazards are disabled."
+      : "Level 2 high-pressure finale. Keep all three moving collectors at 80 percent illumination for 24 minutes while cycling basalt vents and avoiding a shadow trail three seconds behind the selected mirror aimpoint.",
+  );
+  controlsHelp.textContent = config.tutorial
+    ? "Level 1 is a controlled training room; basalt vent hazards are offline. Three collectors travel around the oval track. Keep each at or above 80 percent illumination for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes."
+    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Basalt vents warn before erupting and buffet nearby mirrors. A shadow follows the selected mirror's aimpoint with a three-second delay and blocks reflected sunlight where it crosses a beam. Use the existing mouse and keyboard controls to adjust mirrors.";
+}
+
+function selectLevel(level) {
+  if (!Object.prototype.hasOwnProperty.call(LEVEL_CONFIGS, level)) {
+    throw new Error(`Level ${level} is not available.`);
+  }
+  if (level === currentLevel) {
+    return;
+  }
+
+  currentLevel = level;
+  levelStartedAt = performance.now();
+  objectiveElapsedMs = 0;
+  previousObjectiveFrameTime = null;
+  objectiveComplete = false;
+  lossNoticeUntil = 0;
+  tutorialHasAdjustedMirror = false;
+  missionPanel.classList.remove("is-holding", "is-complete");
+  completionBanner.hidden = true;
+  objectiveClock.firstChild.textContent = formatObjectiveTime(0);
+  objectiveProgressFill.style.width = "0%";
+  objectiveProgress.setAttribute("aria-valuenow", "0");
+  objectiveStatus.textContent = currentLevelConfig().tutorial
+    ? "AIM A MIRROR TO BEGIN"
+    : "ALIGN ALL 3 COLLECTORS";
+
+  selectedMirror = controllableMirrors[0];
+  hoveredMirror = null;
+  dragState = null;
+  shadowPathHistory.length = 0;
+  trailingShadow.active = false;
+  for (const mirror of mirrors) {
+    mirror.azimuth = 0;
+    mirror.elevation = 0;
+    mirror.visualAzimuth = 0;
+    mirror.visualElevation = 0;
+  }
+  updateSolarCollectors(0);
+  initializeMirrorAlignment();
+  updateLevelPresentation();
+  announceAim(false);
+  requestRender();
+}
 
 function polygon(points, fillStyle) {
   context.beginPath();
@@ -1176,6 +1259,48 @@ function drawLightPaths() {
   }
 }
 
+function drawShadowHazard(time) {
+  if (!trailingShadow.active) {
+    return;
+  }
+
+  const pulse = 0.82 + Math.sin(time * 0.006) * 0.12;
+  const gradient = context.createRadialGradient(
+    trailingShadow.x, trailingShadow.y, 2,
+    trailingShadow.x, trailingShadow.y, SHADOW_HAZARD_RADIUS,
+  );
+  gradient.addColorStop(0, `rgba(11, 12, 25, ${0.88 * pulse})`);
+  gradient.addColorStop(0.62, `rgba(32, 24, 48, ${0.68 * pulse})`);
+  gradient.addColorStop(1, "rgba(120, 93, 157, 0)");
+  context.fillStyle = gradient;
+  context.beginPath();
+  context.ellipse(
+    trailingShadow.x, trailingShadow.y,
+    SHADOW_HAZARD_RADIUS, SHADOW_HAZARD_RADIUS * 0.68,
+    Math.sin(time * 0.001) * 0.12, 0, Math.PI * 2,
+  );
+  context.fill();
+
+  context.save();
+  context.globalAlpha = 0.68 * pulse;
+  context.setLineDash([4, 5]);
+  context.beginPath();
+  context.ellipse(
+    trailingShadow.x, trailingShadow.y,
+    SHADOW_HAZARD_RADIUS * 0.76, SHADOW_HAZARD_RADIUS * 0.48,
+    0, 0, Math.PI * 2,
+  );
+  context.strokeStyle = "#c3a6e9";
+  context.lineWidth = 1.5;
+  context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = "#eee0ff";
+  context.font = "bold 8px Consolas, monospace";
+  context.textAlign = "center";
+  context.fillText("SHADOW ECHO", trailingShadow.x, trailingShadow.y - SHADOW_HAZARD_RADIUS - 5);
+  context.restore();
+}
+
 function easeMirrorAlignment() {
   const smoothing = reducedMotion.matches ? 1 : 0.2;
   for (const mirror of mirrors) {
@@ -1187,10 +1312,12 @@ function easeMirrorAlignment() {
 function drawLandscape(time, clockTime = time) {
   updateSolarCollectors(time);
   updateVentHazards(time);
+  updateShadowHazard(time);
   easeMirrorAlignment();
   updateCollectorReception();
   updateObjective(clockTime);
   updateTutorial();
+  recordShadowAimpoint(time);
   drawTubeBackdrop(time);
   drawTubeCeiling();
   drawTubeWalls();
@@ -1199,6 +1326,7 @@ function drawLandscape(time, clockTime = time) {
   drawCollectorTrack();
   drawGeothermalVents(time);
   drawLightPaths();
+  drawShadowHazard(time);
   drawReceiver(time);
   drawSolarCollectors(time);
   for (const mirror of mirrors) {
@@ -1249,7 +1377,8 @@ function requestRender() {
   window.requestAnimationFrame((time) => {
     frameQueued = false;
     context.clearRect(0, 0, WIDTH, HEIGHT);
-    drawLandscape(reducedMotion.matches ? 0 : time, time);
+    const levelTime = Math.max(0, time - levelStartedAt);
+    drawLandscape(reducedMotion.matches ? 0 : levelTime, time);
     if (!reducedMotion.matches) {
       requestRender();
     }
@@ -1395,6 +1524,11 @@ document.addEventListener("visibilitychange", () => {
   requestRender();
 });
 
+levelSelect.addEventListener("change", () => {
+  selectLevel(Number(levelSelect.value));
+});
+
+updateLevelPresentation();
 announceAim();
 updateMotionPreference();
 reducedMotion.addEventListener("change", updateMotionPreference);
