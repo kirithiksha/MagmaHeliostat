@@ -43,118 +43,205 @@ function strokeLine(points, color, width, alpha = 1) {
   context.restore();
 }
 
-function drawSky(time) {
-  const sky = context.createLinearGradient(0, 0, 0, 440);
-  sky.addColorStop(0, "#152331");
-  sky.addColorStop(0.48, "#35414a");
-  sky.addColorStop(0.78, "#bd6550");
-  sky.addColorStop(1, "#f09a5c");
-  context.fillStyle = sky;
+function drawTubeBackdrop(time) {
+  const rock = context.createLinearGradient(0, 0, 0, HEIGHT);
+  rock.addColorStop(0, "#111619");
+  rock.addColorStop(0.55, "#292321");
+  rock.addColorStop(1, "#171a1b");
+  context.fillStyle = rock;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
-  const haze = context.createRadialGradient(940, 282, 10, 940, 282, 400);
-  haze.addColorStop(0, "rgba(255, 177, 107, 0.38)");
-  haze.addColorStop(1, "rgba(255, 177, 107, 0)");
-  context.fillStyle = haze;
-  context.fillRect(500, 60, 720, 530);
+  const ventGlow = context.createRadialGradient(642, 359, 8, 642, 359, 430);
+  ventGlow.addColorStop(0, "rgba(255, 147, 68, 0.62)");
+  ventGlow.addColorStop(0.22, "rgba(229, 85, 38, 0.29)");
+  ventGlow.addColorStop(0.62, "rgba(164, 56, 34, 0.10)");
+  ventGlow.addColorStop(1, "rgba(164, 56, 34, 0)");
+  context.fillStyle = ventGlow;
+  context.fillRect(180, 80, 920, 570);
 
-  for (let index = 0; index < 45; index += 1) {
-    const x = (index * 197 + 29) % WIDTH;
-    const y = (index * 83 + 31) % 205;
-    const twinkle = 0.23 + ((Math.sin(time * 0.0007 + index) + 1) * 0.2);
-    context.fillStyle = `rgba(238, 226, 208, ${twinkle})`;
-    context.fillRect(x, y, index % 8 === 0 ? 2 : 1, index % 8 === 0 ? 2 : 1);
+  const shimmer = 0.025 + (Math.sin(time * 0.0013) + 1) * 0.012;
+  context.fillStyle = `rgba(255, 146, 72, ${shimmer})`;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+
+  const opening = context.createRadialGradient(642, 329, 18, 642, 329, 248);
+  opening.addColorStop(0, "#bd5331");
+  opening.addColorStop(0.48, "#6a3329");
+  opening.addColorStop(0.86, "#302322");
+  opening.addColorStop(1, "#1b1d1d");
+  context.beginPath();
+  context.ellipse(642, 326, 254, 184, 0, 0, Math.PI * 2);
+  context.fillStyle = opening;
+  context.fill();
+  context.beginPath();
+  context.ellipse(642, 326, 226, 158, 0, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(255, 151, 87, 0.24)";
+  context.lineWidth = 4;
+  context.stroke();
+}
+
+function drawTubeCeiling() {
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(WIDTH, 0);
+  context.lineTo(WIDTH, 366);
+  context.bezierCurveTo(1085, 310, 1105, 135, 642, 86);
+  context.bezierCurveTo(175, 135, 195, 310, 0, 366);
+  context.closePath();
+  const ceiling = context.createLinearGradient(0, 0, 0, 400);
+  ceiling.addColorStop(0, "#111619");
+  ceiling.addColorStop(0.63, "#1d2222");
+  ceiling.addColorStop(1, "#302725");
+  context.fillStyle = ceiling;
+  context.fill();
+
+  for (let index = 0; index <= 16; index += 1) {
+    const x = 38 + index * 76;
+    const distance = Math.abs(x - 642) / 642;
+    const base = 90 + Math.pow(distance, 1.72) * 276;
+    const width = 23 + (index % 4) * 7;
+    const length = 22 + ((index * 29) % 52);
+    const shade = index % 3 === 0 ? "#272b2a" : "#1a2021";
+    polygon(
+      [[x - width, base - 12], [x - width + 4, base + length * 0.45],
+        [x - width * 0.3, base + length], [x + 2, base + length * 0.72],
+        [x + width * 0.55, base + length + 7], [x + width, base - 4]],
+      shade,
+    );
+    strokeLine([[x - width + 3, base + 1], [x - width * 0.3, base + length * 0.52]],
+      "#5c4b40", 1, 0.28);
   }
 
-  const sun = context.createRadialGradient(949, 229, 8, 949, 229, 98);
-  sun.addColorStop(0, "rgba(255, 220, 159, 0.95)");
-  sun.addColorStop(0.12, "rgba(255, 186, 119, 0.76)");
-  sun.addColorStop(1, "rgba(255, 149, 94, 0)");
-  context.fillStyle = sun;
-  context.beginPath();
-  context.arc(949, 229, 98, 0, Math.PI * 2);
-  context.fill();
-  context.beginPath();
-  context.arc(949, 229, 34, 0, Math.PI * 2);
-  context.fillStyle = "#ffd39a";
-  context.fill();
-  context.fillStyle = "rgba(238, 166, 112, 0.45)";
-  context.fillRect(918, 224, 62, 3);
-  context.fillRect(925, 237, 49, 2);
+  const strata = [
+    [[0, 272], [115, 284], [206, 323], [280, 386]],
+    [[0, 303], [101, 315], [182, 353], [246, 415]],
+    [[1280, 272], [1165, 284], [1074, 323], [1000, 386]],
+    [[1280, 303], [1179, 315], [1098, 353], [1034, 415]],
+  ];
+  for (const line of strata) {
+    strokeLine(line, "#9a6550", 2, 0.27);
+  }
+}
 
-  for (let index = 0; index < 5; index += 1) {
-    const drift = Math.sin(time * 0.00008 + index * 1.7) * 7;
-    const x = 530 + index * 155 + drift;
-    const y = 178 + (index % 3) * 18;
-    context.fillStyle = "rgba(45, 50, 54, 0.14)";
+function drawTubeWalls() {
+  polygon([[0, 286], [90, 301], [171, 348], [235, 414], [320, 502],
+    [394, 720], [0, 720]], "#242625");
+  polygon([[1280, 286], [1190, 301], [1109, 348], [1045, 414], [960, 502],
+    [886, 720], [1280, 720]], "#242625");
+  polygon([[0, 393], [130, 370], [250, 428], [353, 576], [400, 720], [0, 720]], "#1a1e1f");
+  polygon([[1280, 393], [1150, 370], [1030, 428], [927, 576], [880, 720], [1280, 720]], "#1a1e1f");
+
+  for (let index = 0; index < 7; index += 1) {
+    const x = 12 + index * 39;
+    const top = 292 + index * 18;
+    const bottom = 552 + index * 20;
+    polygon([[x, top], [x + 18, top + 3], [x + 34, bottom], [x + 14, bottom + 10]], index % 2 ? "#292c2b" : "#202424");
+    strokeLine([[x + 6, top + 13], [x + 23, bottom - 20]], "#746051", 1, 0.22);
+
+    const mirrorX = WIDTH - x;
+    polygon([[mirrorX, top], [mirrorX - 18, top + 3], [mirrorX - 34, bottom], [mirrorX - 14, bottom + 10]], index % 2 ? "#292c2b" : "#202424");
+    strokeLine([[mirrorX - 6, top + 13], [mirrorX - 23, bottom - 20]], "#746051", 1, 0.22);
+  }
+
+  for (let index = 0; index < 38; index += 1) {
+    const side = index % 2 === 0 ? 1 : -1;
+    const x = side === 1 ? (index * 73 + 23) % 365 : WIDTH - ((index * 89 + 31) % 365);
+    const y = 382 + ((index * 47) % 276);
+    const size = 5 + (index % 11);
+    polygon([[x - size, y], [x - size / 2, y - size], [x + size, y - size * 0.6],
+      [x + size * 1.3, y + size * 0.3], [x, y + size]], index % 3 ? "#343332" : "#463630");
+    strokeLine([[x - size / 2, y - size + 2], [x + size / 2, y - size / 3]], "#8b6149", 1, 0.24);
+  }
+}
+
+function drawGeothermalVents(time) {
+  const pulse = 0.74 + Math.sin(time * 0.0014) * 0.13;
+  const vents = [
+    { x: 262, y: 484, scale: 0.85 },
+    { x: 1030, y: 474, scale: 0.72 },
+    { x: 365, y: 589, scale: 0.52 },
+    { x: 930, y: 580, scale: 0.55 },
+  ];
+
+  for (const vent of vents) {
+    const glow = context.createRadialGradient(vent.x, vent.y, 2, vent.x, vent.y, 95 * vent.scale);
+    glow.addColorStop(0, `rgba(255, 124, 48, ${0.28 * pulse})`);
+    glow.addColorStop(1, "rgba(255, 124, 48, 0)");
+    context.fillStyle = glow;
+    context.fillRect(vent.x - 100, vent.y - 90, 200, 180);
+    strokeLine([[vent.x - 32 * vent.scale, vent.y + 3], [vent.x - 12 * vent.scale, vent.y - 5],
+      [vent.x + 8 * vent.scale, vent.y + 1], [vent.x + 31 * vent.scale, vent.y - 6]],
+    "#ff8c49", 2, pulse);
+    strokeLine([[vent.x - 32 * vent.scale, vent.y + 3], [vent.x - 12 * vent.scale, vent.y - 5],
+      [vent.x + 8 * vent.scale, vent.y + 1], [vent.x + 31 * vent.scale, vent.y - 6]],
+    "#ff8c49", 9, 0.09);
+
+    context.save();
+    context.globalAlpha = 0.11;
+    context.strokeStyle = "#d7d4cc";
+    context.lineWidth = 8 * vent.scale;
     context.beginPath();
-    context.ellipse(x, y, 66 + (index % 2) * 20, 8, -0.06, 0, Math.PI * 2);
-    context.fill();
+    context.moveTo(vent.x, vent.y - 4);
+    context.bezierCurveTo(vent.x - 18, vent.y - 35, vent.x + 23, vent.y - 55, vent.x + Math.sin(time * 0.0004 + vent.x) * 18, vent.y - 92);
+    context.bezierCurveTo(vent.x + 36, vent.y - 112, vent.x - 21, vent.y - 129, vent.x + Math.sin(time * 0.0003 + vent.x) * 24, vent.y - 154);
+    context.stroke();
+    context.restore();
   }
 }
 
-function drawMountains() {
-  polygon(
-    [[0, 369], [93, 325], [169, 349], [262, 287], [325, 333], [425, 311],
-      [525, 359], [650, 320], [747, 346], [830, 285], [928, 339], [1030, 306],
-      [1120, 335], [1200, 294], [1280, 323], [1280, 492], [0, 492]],
-    "#3d3436",
-  );
-  polygon(
-    [[0, 391], [97, 355], [183, 378], [285, 333], [369, 367], [467, 342],
-      [565, 388], [654, 359], [742, 385], [844, 336], [933, 375], [1030, 343],
-      [1120, 378], [1200, 344], [1280, 366], [1280, 510], [0, 510]],
-    "#51403d",
-  );
-  strokeLine([[85, 329], [114, 336], [169, 349], [262, 287], [292, 307]], "#9b6550", 2, 0.47);
-  strokeLine([[785, 310], [830, 285], [857, 302], [928, 339]], "#bc7453", 2, 0.42);
-  strokeLine([[1166, 310], [1200, 294], [1231, 307]], "#bc7453", 2, 0.38);
+function drawTubeFloor(time) {
+  const floor = context.createLinearGradient(0, 384, 0, HEIGHT);
+  floor.addColorStop(0, "#38312d");
+  floor.addColorStop(0.34, "#292827");
+  floor.addColorStop(1, "#14191b");
+  polygon([[0, 391], [142, 375], [274, 405], [419, 390], [550, 408],
+    [642, 391], [753, 408], [880, 390], [1028, 405], [1140, 375],
+    [1280, 391], [1280, 720], [0, 720]], floor);
 
-  const caldera = context.createRadialGradient(665, 447, 20, 665, 447, 440);
-  caldera.addColorStop(0, "rgba(255, 112, 48, 0.30)");
-  caldera.addColorStop(0.5, "rgba(228, 84, 39, 0.11)");
-  caldera.addColorStop(1, "rgba(228, 84, 39, 0)");
-  context.fillStyle = caldera;
-  context.fillRect(240, 310, 850, 280);
-}
+  const lava = context.createLinearGradient(0, 400, 0, 720);
+  lava.addColorStop(0, "rgba(255, 142, 65, 0.78)");
+  lava.addColorStop(0.35, "rgba(238, 79, 35, 0.9)");
+  lava.addColorStop(1, "rgba(127, 35, 26, 0.96)");
+  polygon([[0, 403], [526, 399], [491, 447], [448, 510], [393, 590],
+    [334, 720], [0, 720]], "rgba(244, 85, 38, 0.18)");
+  polygon([[0, 410], [514, 405], [471, 466], [418, 536], [365, 610],
+    [313, 720], [0, 720]], lava);
+  polygon([[1280, 403], [754, 399], [789, 447], [832, 510], [887, 590],
+    [946, 720], [1280, 720]], "rgba(244, 85, 38, 0.18)");
+  polygon([[1280, 410], [766, 405], [809, 466], [862, 536], [915, 610],
+    [967, 720], [1280, 720]], lava);
 
-function drawGround(time) {
-  const ground = context.createLinearGradient(0, 378, 0, HEIGHT);
-  ground.addColorStop(0, "#423334");
-  ground.addColorStop(0.35, "#29282a");
-  ground.addColorStop(1, "#171b1e");
-  polygon([[0, 394], [118, 383], [250, 405], [410, 389], [578, 415], [730, 397],
-    [866, 405], [1035, 381], [1170, 398], [1280, 374], [1280, 720], [0, 720]], ground);
+  const lavaPulse = 0.64 + Math.sin(time * 0.0011) * 0.1;
+  strokeLine([[42, 455], [203, 451], [321, 469], [430, 485], [483, 433]], "#ffd17a", 2, lavaPulse);
+  strokeLine([[1238, 455], [1077, 451], [959, 469], [850, 485], [797, 433]], "#ffd17a", 2, lavaPulse);
+  strokeLine([[52, 650], [232, 641], [327, 613]], "#ffae5b", 2, lavaPulse * 0.72);
+  strokeLine([[1228, 650], [1048, 641], [953, 613]], "#ffae5b", 2, lavaPulse * 0.72);
 
-  const lavaGlow = context.createRadialGradient(648, 517, 10, 648, 517, 335);
-  lavaGlow.addColorStop(0, "rgba(240, 81, 36, 0.29)");
-  lavaGlow.addColorStop(0.4, "rgba(197, 59, 34, 0.12)");
-  lavaGlow.addColorStop(1, "rgba(197, 59, 34, 0)");
-  context.fillStyle = lavaGlow;
-  context.fillRect(280, 390, 740, 330);
+  const path = context.createLinearGradient(0, 400, 0, HEIGHT);
+  path.addColorStop(0, "#45413b");
+  path.addColorStop(0.45, "#373838");
+  path.addColorStop(1, "#242b2d");
+  polygon([[589, 392], [695, 392], [881, 720], [397, 720]], path);
+  strokeLine([[589, 394], [397, 720]], "#ffae66", 3, 0.72);
+  strokeLine([[695, 394], [881, 720]], "#ffae66", 3, 0.72);
+  strokeLine([[589, 394], [397, 720]], "#ff7a3e", 11, 0.13);
+  strokeLine([[695, 394], [881, 720]], "#ff7a3e", 11, 0.13);
 
-  const fissurePulse = 0.72 + 0.16 * Math.sin(time * 0.0012);
-  strokeLine([[194, 467], [229, 477], [247, 502], [271, 510]], "#ff7541", 2, fissurePulse);
-  strokeLine([[1108, 415], [1089, 445], [1104, 465], [1078, 483], [1086, 501]], "#ff7541", 2, fissurePulse);
-  strokeLine([[333, 580], [365, 592], [377, 618]], "#ec6339", 2, fissurePulse * 0.76);
-  strokeLine([[904, 542], [929, 551], [941, 569], [963, 576]], "#fa7040", 2, fissurePulse * 0.72);
-  strokeLine([[194, 467], [229, 477], [247, 502], [271, 510]], "#ff7840", 8, 0.11);
-  strokeLine([[1108, 415], [1089, 445], [1104, 465], [1078, 483], [1086, 501]], "#ff7840", 8, 0.10);
-
-  for (let index = 0; index < 100; index += 1) {
-    const x = (index * 137 + 42) % WIDTH;
-    const y = 418 + ((index * 71 + 18) % 280);
-    const size = 1 + (index % 3);
-    context.fillStyle = index % 4 === 0 ? "rgba(233, 138, 88, 0.24)" : "rgba(8, 12, 15, 0.24)";
-    context.fillRect(x, y, size * 2.6, size);
+  for (let index = 1; index <= 9; index += 1) {
+    const depth = index / 10;
+    const y = 392 + depth * depth * 328;
+    const halfWidth = 53 + depth * 188;
+    strokeLine([[642 - halfWidth, y], [642 + halfWidth, y]], "#14191b", 2 + depth * 2, 0.75);
+    if (index % 2 === 0) {
+      strokeLine([[642 - halfWidth + 12, y + 3], [642 + halfWidth - 12, y + 3]],
+        "#71665b", 1, 0.18);
+    }
   }
 
-  polygon([[0, 636], [99, 611], [170, 625], [232, 596], [296, 636], [373, 650],
-    [435, 720], [0, 720]], "#1a1e20");
-  polygon([[1039, 720], [1096, 659], [1155, 635], [1197, 604], [1280, 619],
-    [1280, 720]], "#191e20");
-  strokeLine([[0, 636], [99, 611], [170, 625], [232, 596]], "#59403a", 2, 0.6);
-  strokeLine([[1096, 659], [1155, 635], [1197, 604], [1280, 619]], "#58403a", 2, 0.5);
+  const glow = context.createRadialGradient(642, 484, 10, 642, 484, 380);
+  glow.addColorStop(0, "rgba(255, 111, 48, 0.20)");
+  glow.addColorStop(1, "rgba(255, 111, 48, 0)");
+  context.fillStyle = glow;
+  context.fillRect(240, 390, 800, 330);
 }
 
 function drawCollector(x, y, scale, tilt, active = true) {
@@ -194,55 +281,58 @@ function drawCollector(x, y, scale, tilt, active = true) {
 }
 
 function drawReceiver(time) {
-  const pulse = 0.7 + 0.25 * Math.sin(time * 0.002);
-  const glow = context.createRadialGradient(862, 356, 4, 862, 356, 75);
-  glow.addColorStop(0, `rgba(255, 181, 98, ${0.32 * pulse})`);
-  glow.addColorStop(1, "rgba(255, 130, 65, 0)");
+  const pulse = 0.72 + 0.22 * Math.sin(time * 0.002);
+  const glow = context.createRadialGradient(642, 368, 4, 642, 368, 90);
+  glow.addColorStop(0, `rgba(255, 191, 105, ${0.42 * pulse})`);
+  glow.addColorStop(1, "rgba(255, 104, 46, 0)");
   context.fillStyle = glow;
-  context.fillRect(780, 270, 170, 170);
+  context.fillRect(540, 275, 204, 190);
 
-  polygon([[845, 397], [874, 397], [887, 423], [832, 423]], "#303438");
-  polygon([[851, 394], [858, 314], [864, 314], [871, 394]], "#858178");
-  strokeLine([[860, 377], [814, 345]], "#716c65", 3, 0.9);
-  strokeLine([[864, 377], [911, 345]], "#716c65", 3, 0.9);
-  polygon([[834, 334], [861, 319], [890, 334], [861, 347]], "#a6a197");
-  polygon([[840, 333], [861, 326], [883, 334], [861, 341]], `rgba(255, 184, 111, ${pulse})`);
-  strokeLine([[861, 340], [861, 360]], "#ffc180", 2, pulse);
+  polygon([[606, 383], [678, 383], [696, 399], [588, 399]], "#282b29");
+  polygon([[616, 369], [628, 352], [656, 352], [668, 369], [663, 383], [621, 383]], "#77736a");
+  polygon([[623, 365], [633, 357], [651, 357], [661, 365], [657, 375], [627, 375]],
+    `rgba(255, 157, 76, ${pulse})`);
+  polygon([[632, 360], [642, 353], [652, 360], [648, 367], [636, 367]], "#ffe0a2");
+  strokeLine([[642, 366], [642, 387]], "#ffc67b", 2, pulse);
+  strokeLine([[616, 379], [604, 386]], "#958777", 2, 0.72);
+  strokeLine([[668, 379], [680, 386]], "#958777", 2, 0.72);
 }
 
 function drawLightPaths(time) {
-  const shimmer = 0.45 + Math.sin(time * 0.0015) * 0.08;
+  const shimmer = 0.42 + Math.sin(time * 0.0015) * 0.08;
   const beams = [
-    [[556, 397], [770, 353], [856, 337]],
-    [[686, 382], [792, 351], [856, 337]],
-    [[1010, 395], [922, 354], [866, 337]],
-    [[445, 418], [727, 372], [856, 341]],
+    [[501, 390], [575, 373], [635, 362]],
+    [[780, 390], [706, 373], [649, 362]],
+    [[441, 425], [559, 383], [634, 364]],
+    [[843, 426], [724, 383], [650, 364]],
   ];
   for (const beam of beams) {
-    strokeLine(beam, "#ffd38d", 8, 0.045);
-    strokeLine(beam, "#ffe2ae", 1, shimmer);
+    strokeLine(beam, "#ff884a", 8, 0.055);
+    strokeLine(beam, "#ffd09a", 1.2, shimmer);
   }
 }
 
 function drawDistantCollectors(time) {
-  drawCollector(388, 407, 0.46, Math.sin(time * 0.00065) * 0.035, true);
-  drawCollector(521, 391, 0.52, 0.06 + Math.sin(time * 0.0007 + 1) * 0.035, true);
-  drawCollector(694, 385, 0.5, -0.08 + Math.sin(time * 0.00062 + 2) * 0.03, true);
-  drawCollector(1012, 401, 0.48, 0.12 + Math.sin(time * 0.00075 + 4) * 0.04, true);
-  drawCollector(1101, 417, 0.4, -0.06 + Math.sin(time * 0.0008 + 5) * 0.025, false);
+  drawCollector(514, 405, 0.34, Math.sin(time * 0.00065) * 0.035, true);
+  drawCollector(770, 405, 0.34, 0.06 + Math.sin(time * 0.0007 + 1) * 0.035, true);
+  drawCollector(446, 454, 0.45, -0.08 + Math.sin(time * 0.00062 + 2) * 0.03, true);
+  drawCollector(838, 454, 0.45, 0.12 + Math.sin(time * 0.00075 + 4) * 0.04, true);
+  drawCollector(925, 470, 0.4, -0.06 + Math.sin(time * 0.0008 + 5) * 0.025, false);
 }
 
 function drawNearCollectors(time) {
-  drawCollector(580, 501, 0.83, -0.08 + Math.sin(time * 0.00065 + 1) * 0.035, true);
-  drawCollector(754, 480, 0.72, 0.07 + Math.sin(time * 0.00075 + 3) * 0.04, true);
-  drawCollector(1010, 504, 0.76, -0.1 + Math.sin(time * 0.0007 + 2) * 0.03, true);
-  drawCollector(347, 507, 0.66, 0.13 + Math.sin(time * 0.0006 + 4) * 0.03, false);
+  drawCollector(348, 548, 0.64, -0.08 + Math.sin(time * 0.00065 + 1) * 0.035, true);
+  drawCollector(930, 548, 0.64, 0.07 + Math.sin(time * 0.00075 + 3) * 0.04, true);
+  drawCollector(292, 625, 0.79, -0.1 + Math.sin(time * 0.0007 + 2) * 0.03, true);
+  drawCollector(988, 625, 0.79, 0.13 + Math.sin(time * 0.0006 + 4) * 0.03, false);
 }
 
 function drawLandscape(time) {
-  drawSky(time);
-  drawMountains();
-  drawGround(time);
+  drawTubeBackdrop(time);
+  drawTubeCeiling();
+  drawTubeWalls();
+  drawTubeFloor(time);
+  drawGeothermalVents(time);
   drawLightPaths(time);
   drawReceiver(time);
   drawDistantCollectors(time);
