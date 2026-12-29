@@ -503,6 +503,76 @@ function drawReceiver(time) {
   strokeLine([[668, 379], [680, 386]], "#958777", 2, 0.72);
 }
 
+function drawSolarCollectors(time) {
+  const pulse = 0.78 + Math.sin(time * 0.002) * 0.12;
+  for (const collector of solarCollectors) {
+    const collectorGlow = context.createRadialGradient(collector.x, collector.y, 1, collector.x, collector.y, 28);
+    collectorGlow.addColorStop(0, `rgba(255, 192, 106, ${0.46 * pulse})`);
+    collectorGlow.addColorStop(1, "rgba(255, 137, 68, 0)");
+    context.fillStyle = collectorGlow;
+    context.fillRect(collector.x - 30, collector.y - 30, 60, 60);
+
+    polygon([[collector.x - 13, collector.y + 8], [collector.x + 13, collector.y + 8],
+      [collector.x + 17, collector.y + 15], [collector.x - 17, collector.y + 15]], "#333635");
+    polygon([[collector.x - 12, collector.y + 1], [collector.x, collector.y - 8],
+      [collector.x + 12, collector.y + 1], [collector.x, collector.y + 10]], "#a49a81");
+    polygon([[collector.x - 8, collector.y + 1], [collector.x, collector.y - 5],
+      [collector.x + 8, collector.y + 1], [collector.x, collector.y + 7]],
+    `rgba(255, 194, 111, ${pulse})`);
+    strokeLine([[collector.x - 8, collector.y + 1], [collector.x, collector.y - 5],
+      [collector.x + 8, collector.y + 1]], "#fff0bd", 1, 0.9);
+  }
+
+  if (selectedMirror.active) {
+    const target = targetForMirror(selectedMirror);
+    context.beginPath();
+    context.arc(target.x, target.y, 12, 0, Math.PI * 2);
+    context.strokeStyle = "rgba(128, 240, 255, 0.82)";
+    context.lineWidth = 1.5;
+    context.setLineDash([3, 3]);
+    context.stroke();
+    context.setLineDash([]);
+  }
+}
+
+function drawDirectionalBeam(from, to, color, glowColor, alpha, width, arrowSize, dashed) {
+  const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  context.save();
+  context.lineCap = "round";
+  context.globalAlpha = alpha * 0.2;
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(to.x, to.y);
+  context.strokeStyle = glowColor;
+  context.lineWidth = width * 5;
+  context.stroke();
+
+  context.globalAlpha = alpha;
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(to.x, to.y);
+  context.strokeStyle = color;
+  context.lineWidth = width;
+  context.setLineDash(dashed ? [6, 7] : []);
+  context.stroke();
+  context.setLineDash([]);
+
+  context.beginPath();
+  context.moveTo(to.x, to.y);
+  context.lineTo(
+    to.x - Math.cos(angle - 0.48) * arrowSize,
+    to.y - Math.sin(angle - 0.48) * arrowSize,
+  );
+  context.lineTo(
+    to.x - Math.cos(angle + 0.48) * arrowSize,
+    to.y - Math.sin(angle + 0.48) * arrowSize,
+  );
+  context.closePath();
+  context.fillStyle = color;
+  context.fill();
+  context.restore();
+}
+
 function drawLightPaths() {
   for (const mirror of mirrors) {
     if (!mirror.active) {
@@ -510,11 +580,18 @@ function drawLightPaths() {
     }
 
     const focused = mirror === selectedMirror || mirror === hoveredMirror;
-    const targetX = 642 + Math.sin(mirror.visualAzimuth) * 238;
-    const targetY = 358 - mirror.visualElevation * 88;
-    const beam = [[mirror.x, mirror.y - 65 * mirror.scale], [targetX, targetY]];
-    strokeLine(beam, "#ff884a", focused ? 10 : 5, focused ? 0.12 : 0.035);
-    strokeLine(beam, "#ffd09a", focused ? 2 : 1, focused ? 0.78 : 0.22);
+    const point = mirrorCenter(mirror);
+    const target = targetForMirror(mirror);
+    drawDirectionalBeam(
+      SUN_POSITION, point,
+      "#ffe9b2", "#ffd783",
+      focused ? 0.92 : 0.28, focused ? 1.8 : 1, focused ? 7 : 4, true,
+    );
+    drawDirectionalBeam(
+      point, target,
+      "#9af4ff", "#51cfe4",
+      focused ? 0.98 : 0.36, focused ? 2.5 : 1.2, focused ? 9 : 5, false,
+    );
   }
 }
 
