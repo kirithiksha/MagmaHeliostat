@@ -679,7 +679,8 @@ h1 span {
 .array-status {
   display: grid;
   align-content: center;
-  gap: 12px;
+  min-height: 112px;
+  gap: 8px;
 }
 
 .array-title {
@@ -711,6 +712,65 @@ h1 span {
   border-color: rgba(255, 166, 99, 0.8);
   background: #ee9256;
   box-shadow: 0 0 7px rgba(255, 154, 85, 0.3);
+}
+
+.collector-light-heading,
+.collector-reading-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.collector-light-heading {
+  margin-top: 2px;
+}
+
+.collector-light-heading .eyebrow {
+  font-size: 7px;
+}
+
+.collector-illumination {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.collector-reading {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.collector-reading-head {
+  color: #aab3b2;
+  font-family: var(--mono);
+  font-size: 8px;
+}
+
+.collector-reading-head strong {
+  color: #aab3b2;
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.collector-reading.is-lit .collector-reading-head strong {
+  color: #ffd28b;
+}
+
+.collector-meter {
+  height: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(220, 231, 228, 0.16);
+  background: rgba(8, 12, 15, 0.72);
+}
+
+.collector-meter span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #72cfc8, #ffd083);
+  box-shadow: 0 0 7px rgba(255, 194, 111, 0.56);
+  transition: width 100ms linear;
 }
 
 .environment-status {
@@ -841,6 +901,10 @@ h1 span {
     bottom: 18px;
     left: 18px;
     grid-template-columns: 1fr 1fr;
+  }
+
+  .array-status {
+    min-height: 112px;
   }
 
   .environment-status {
@@ -988,6 +1052,7 @@ h1 span {
 
   .array-status {
     gap: 8px;
+    min-height: 108px;
   }
 
   .corner-coordinates {
