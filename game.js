@@ -347,10 +347,16 @@ function updateObjective(time) {
     return;
   }
 
-  const allCollectorsLit = solarCollectors.every(
+  const awaitingTutorialAim = CURRENT_LEVEL === 1 && !tutorialHasAdjustedMirror;
+  const allCollectorsLit = !awaitingTutorialAim && solarCollectors.every(
     (collector) => collector.illumination >= MIN_ILLUMINATION_PERCENT,
   );
-  if (!allCollectorsLit || document.hidden) {
+  if (awaitingTutorialAim) {
+    objectiveElapsedMs = 0;
+    previousObjectiveFrameTime = null;
+    missionPanel.classList.remove("is-holding");
+    objectiveStatus.textContent = "AIM A MIRROR TO BEGIN";
+  } else if (!allCollectorsLit || document.hidden) {
     if (objectiveElapsedMs > 0) {
       lossNoticeUntil = time + 1800;
     }
