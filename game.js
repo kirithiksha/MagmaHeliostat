@@ -16,15 +16,15 @@ const WIDTH = 1280;
 const HEIGHT = 720;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const mirrors = [
-  { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, adjustment: 0, active: true },
-  { id: "A2", x: 770, y: 405, scale: 0.34, phase: 1.1, adjustment: 0, active: true },
-  { id: "A3", x: 446, y: 454, scale: 0.45, phase: 2.2, adjustment: 0, active: true },
-  { id: "A4", x: 838, y: 454, scale: 0.45, phase: 3.3, adjustment: 0, active: true },
-  { id: "A5", x: 925, y: 470, scale: 0.4, phase: 4.1, adjustment: 0, active: false },
-  { id: "A6", x: 348, y: 548, scale: 0.64, phase: 4.8, adjustment: 0, active: true },
-  { id: "A7", x: 930, y: 548, scale: 0.64, phase: 5.5, adjustment: 0, active: true },
-  { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, adjustment: 0, active: true },
-  { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, adjustment: 0, active: false },
+  { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A2", x: 770, y: 405, scale: 0.34, phase: 1.1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A3", x: 446, y: 454, scale: 0.45, phase: 2.2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A4", x: 838, y: 454, scale: 0.45, phase: 3.3, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A5", x: 925, y: 470, scale: 0.4, phase: 4.1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
+  { id: "A6", x: 348, y: 548, scale: 0.64, phase: 4.8, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A7", x: 930, y: 548, scale: 0.64, phase: 5.5, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
 ];
 const aimReadout = document.getElementById("aim-readout");
 const liveStatus = document.getElementById("mirror-live-status");
@@ -41,14 +41,16 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function angleDegrees(mirror) {
-  return Math.round((mirror.adjustment * 180) / Math.PI);
+function angleDegrees(angle) {
+  return Math.round((angle * 180) / Math.PI);
 }
 
 function announceAim(announce = true) {
-  aimReadout.textContent = `${selectedMirror.id} · ${angleDegrees(selectedMirror)}°`;
+  const yaw = angleDegrees(selectedMirror.azimuth);
+  const tilt = angleDegrees(selectedMirror.elevation);
+  aimReadout.textContent = `${selectedMirror.id} · YAW ${yaw}° · TILT ${tilt}°`;
   if (announce) {
-    liveStatus.textContent = `Mirror ${selectedMirror.id}, ${angleDegrees(selectedMirror)} degrees.`;
+    liveStatus.textContent = `Mirror ${selectedMirror.id}, yaw ${yaw} degrees, tilt ${tilt} degrees.`;
   }
 }
 
@@ -331,11 +333,11 @@ function drawBasaltOutcrops() {
 }
 
 function drawCollector(mirror, time) {
-  const { x, y, scale, active, id, phase, adjustment } = mirror;
+  const { x, y, scale, active, id, phase, visualAzimuth, visualElevation } = mirror;
   const selected = mirror === selectedMirror;
   const hovered = mirror === hoveredMirror;
   const tracking = active ? Math.sin(time * 0.00065 + phase) * 0.025 : 0;
-  const tilt = adjustment + tracking;
+  const tilt = visualElevation + tracking;
 
   context.save();
   context.translate(x, y);
@@ -370,6 +372,7 @@ function drawCollector(mirror, time) {
   context.save();
   context.translate(0, -65);
   context.rotate(tilt);
+  context.transform(Math.cos(visualAzimuth), 0, Math.sin(visualAzimuth) * 0.38, 1, 0, 0);
   const corners = [[-43, -14], [36, -19], [45, 9], [-33, 17]];
   const highlighted = active && (selected || hovered);
   if (highlighted) {
@@ -456,15 +459,24 @@ function drawLightPaths(time) {
     }
 
     const focused = mirror === selectedMirror || mirror === hoveredMirror;
-    const targetX = 642 + Math.sin(mirror.adjustment) * 238;
-    const targetY = 358 - mirror.adjustment * 88;
+    const targetX = 642 + Math.sin(mirror.visualAzimuth) * 238;
+    const targetY = 358 - mirror.visualElevation * 88;
     const beam = [[mirror.x, mirror.y - 65 * mirror.scale], [targetX, targetY]];
     strokeLine(beam, "#ff884a", focused ? 10 : 5, focused ? 0.12 : 0.035);
     strokeLine(beam, "#ffd09a", focused ? 2 : 1, focused ? 0.78 : 0.22);
   }
 }
 
+function easeMirrorAlignment() {
+  const smoothing = reducedMotion.matches ? 1 : 0.2;
+  for (const mirror of mirrors) {
+    mirror.visualAzimuth += (mirror.azimuth - mirror.visualAzimuth) * smoothing;
+    mirror.visualElevation += (mirror.elevation - mirror.visualElevation) * smoothing;
+  }
+}
+
 function drawLandscape(time) {
+  easeMirrorAlignment();
   drawTubeBackdrop(time);
   drawTubeCeiling();
   drawTubeWalls();
