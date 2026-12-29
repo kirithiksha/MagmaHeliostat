@@ -17,13 +17,13 @@
           height="720"
           role="application"
           tabindex="0"
-          aria-label="Interactive lava tube with a visible sun. Dashed gold beams travel from the sun to the heliostat mirrors, then cyan arrowed beams reflect toward the solar collector array."
+          aria-label="Interactive lava tube with a visible sun and three solar collectors moving continuously around a marked track. Dashed gold beams travel to the heliostat mirrors, then cyan arrowed beams reflect toward the collectors."
           aria-describedby="mirror-controls-help"
         >
-          A basalt lava tube with a visible sun, incoming gold sunbeams, cyan reflected beams, and a solar collector array.
+          A basalt lava tube with a visible sun, incoming gold sunbeams, cyan reflected beams, and moving solar collectors on a marked track.
         </canvas>
         <p class="screen-reader-only" id="mirror-controls-help">
-          Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected beams toward the solar collectors. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
+          Three solar collectors continuously travel around the marked oval track and glow when receiving reflected light. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show the reflected path to a moving collector. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
         </p>
         <p class="screen-reader-only" id="mirror-live-status" aria-live="polite"></p>
 
@@ -100,6 +100,7 @@
         <div class="beam-legend" aria-hidden="true">
           <span><i class="sunlight-line"></i> SUNLIGHT IN</span>
           <span><i class="reflected-line"></i> REFLECTED TO COLLECTORS</span>
+          <span><i class="collector-track-line"></i> COLLECTOR TRACK</span>
         </div>
 
         <section class="bottom-hud" aria-label="Heliostat field status">

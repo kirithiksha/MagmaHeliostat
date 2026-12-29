@@ -28,9 +28,9 @@ const mirrors = [
   { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, collector: 2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
 ];
 const solarCollectors = [
-  { id: "C1", x: 615, y: 360 },
-  { id: "C2", x: 642, y: 351 },
-  { id: "C3", x: 669, y: 360 },
+  { id: "C1", x: 642, y: 360, phase: 0, scale: 0.82, receiving: false },
+  { id: "C2", x: 642, y: 360, phase: (Math.PI * 2) / 3, scale: 0.82, receiving: false },
+  { id: "C3", x: 642, y: 360, phase: (Math.PI * 4) / 3, scale: 0.82, receiving: false },
 ];
 const controllableMirrors = mirrors.filter((mirror) => mirror.active);
 const aimReadout = document.getElementById("aim-readout");
@@ -71,6 +71,35 @@ function targetForMirror(mirror) {
     x: collector.x + Math.sin(mirror.visualAzimuth) * 220,
     y: collector.y - mirror.visualElevation * 110,
   };
+}
+
+function updateSolarCollectors(time) {
+  for (const collector of solarCollectors) {
+    const angle = time * 0.00022 + collector.phase;
+    collector.x = 642 + Math.cos(angle) * 86;
+    collector.y = 360 + Math.sin(angle) * 31;
+    collector.scale = 0.68 + ((Math.sin(angle) + 1) / 2) * 0.28;
+  }
+}
+
+function updateCollectorReception() {
+  for (const collector of solarCollectors) {
+    collector.receiving = false;
+    collector.rotation = 0;
+  }
+
+  for (const mirror of mirrors) {
+    if (!mirror.active) {
+      continue;
+    }
+    const collector = solarCollectors[mirror.collector];
+    const target = targetForMirror(mirror);
+    const point = mirrorCenter(mirror);
+    collector.rotation = Math.atan2(collector.y - point.y, collector.x - point.x) + Math.PI / 2;
+    if (Math.hypot(target.x - collector.x, target.y - collector.y) <= 14 * collector.scale) {
+      collector.receiving = true;
+    }
+  }
 }
 
 function requiredMirrorAngle(mirror, target) {
@@ -383,6 +412,34 @@ function drawBasaltOutcrops() {
   strokeLine([[1086, 549], [1063, 560], [1054, 575]], "#ff7540", 2, 0.38);
 }
 
+function drawCollectorTrack() {
+  context.save();
+  context.beginPath();
+  context.ellipse(642, 360, 96, 39, 0, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(26, 35, 36, 0.92)";
+  context.lineWidth = 8;
+  context.stroke();
+  context.beginPath();
+  context.ellipse(642, 360, 96, 39, 0, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(123, 176, 171, 0.56)";
+  context.lineWidth = 1.5;
+  context.setLineDash([7, 6]);
+  context.stroke();
+  context.setLineDash([]);
+
+  for (const angle of [0.4, 2.5, 4.6]) {
+    const x = 642 + Math.cos(angle) * 96;
+    const y = 360 + Math.sin(angle) * 39;
+    const direction = Math.atan2(Math.cos(angle) * 39, -Math.sin(angle) * 96);
+    context.save();
+    context.translate(x, y);
+    context.rotate(direction);
+    polygon([[5, 0], [-4, -3], [-4, 3]], "#8bcac2");
+    context.restore();
+  }
+  context.restore();
+}
+
 function drawCollector(mirror, time) {
   const { x, y, scale, active, id, phase, visualAzimuth } = mirror;
   const selected = mirror === selectedMirror;
@@ -506,21 +563,25 @@ function drawReceiver(time) {
 function drawSolarCollectors(time) {
   const pulse = 0.78 + Math.sin(time * 0.002) * 0.12;
   for (const collector of solarCollectors) {
-    const collectorGlow = context.createRadialGradient(collector.x, collector.y, 1, collector.x, collector.y, 28);
-    collectorGlow.addColorStop(0, `rgba(255, 192, 106, ${0.46 * pulse})`);
+    const scale = collector.scale;
+    context.save();
+    context.translate(collector.x, collector.y);
+    context.rotate(collector.rotation);
+    context.scale(scale, scale);
+
+    const glowStrength = collector.receiving ? 0.7 : 0.18;
+    const collectorGlow = context.createRadialGradient(0, 0, 1, 0, 0, 28);
+    collectorGlow.addColorStop(0, `rgba(255, 224, 146, ${glowStrength * pulse})`);
     collectorGlow.addColorStop(1, "rgba(255, 137, 68, 0)");
     context.fillStyle = collectorGlow;
-    context.fillRect(collector.x - 30, collector.y - 30, 60, 60);
+    context.fillRect(-30, -30, 60, 60);
 
-    polygon([[collector.x - 13, collector.y + 8], [collector.x + 13, collector.y + 8],
-      [collector.x + 17, collector.y + 15], [collector.x - 17, collector.y + 15]], "#333635");
-    polygon([[collector.x - 12, collector.y + 1], [collector.x, collector.y - 8],
-      [collector.x + 12, collector.y + 1], [collector.x, collector.y + 10]], "#a49a81");
-    polygon([[collector.x - 8, collector.y + 1], [collector.x, collector.y - 5],
-      [collector.x + 8, collector.y + 1], [collector.x, collector.y + 7]],
-    `rgba(255, 194, 111, ${pulse})`);
-    strokeLine([[collector.x - 8, collector.y + 1], [collector.x, collector.y - 5],
-      [collector.x + 8, collector.y + 1]], "#fff0bd", 1, 0.9);
+    polygon([[-13, 8], [13, 8], [17, 15], [-17, 15]], "#333635");
+    polygon([[-12, 1], [0, -8], [12, 1], [0, 10]], "#a49a81");
+    polygon([[-8, 1], [0, -5], [8, 1], [0, 7]],
+      collector.receiving ? `rgba(255, 239, 181, ${pulse})` : "rgba(255, 157, 76, 0.72)");
+    strokeLine([[-8, 1], [0, -5], [8, 1]], "#fff0bd", 1, collector.receiving ? 1 : 0.48);
+    context.restore();
   }
 
   if (selectedMirror.active) {
@@ -604,12 +665,15 @@ function easeMirrorAlignment() {
 }
 
 function drawLandscape(time) {
+  updateSolarCollectors(time);
   easeMirrorAlignment();
+  updateCollectorReception();
   drawTubeBackdrop(time);
   drawTubeCeiling();
   drawTubeWalls();
   drawTubeFloor(time);
   drawBasaltOutcrops();
+  drawCollectorTrack();
   drawGeothermalVents(time);
   drawLightPaths();
   drawReceiver(time);

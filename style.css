@@ -515,6 +515,10 @@ h1 span {
   border-top: 2px solid #9af4ff;
 }
 
+.collector-track-line {
+  border-top: 2px dotted #8bcac2;
+}
+
 .sunlight-line::after,
 .reflected-line::after {
   position: absolute;
