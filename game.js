@@ -579,18 +579,38 @@ function drawGeothermalVents(time) {
     }
 
     if (isErupting) {
+      const plumeGlow = context.createRadialGradient(
+        vent.plumeX, vent.plumeY, 2, vent.plumeX, vent.plumeY, 46 * scale,
+      );
+      plumeGlow.addColorStop(0, `rgba(255, 150, 72, ${0.72 * vent.strength})`);
+      plumeGlow.addColorStop(0.45, `rgba(222, 104, 58, ${0.42 * vent.strength})`);
+      plumeGlow.addColorStop(1, "rgba(191, 81, 49, 0)");
+      context.fillStyle = plumeGlow;
+      context.beginPath();
+      context.ellipse(vent.plumeX, vent.plumeY, 42 * scale, 32 * scale, 0, 0, Math.PI * 2);
+      context.fill();
+
       for (let index = 0; index < 5; index += 1) {
         const drift = Math.sin(time * 0.004 + index * 1.7 + vent.x) * 7;
         const cloudX = vent.plumeX + drift;
-        const cloudY = vent.plumeY - index * 11 * scale;
-        const radius = (17 + index * 5) * scale;
+        const cloudY = vent.plumeY - index * 22 * scale;
+        const radius = (22 + index * 7) * scale;
         const cloud = context.createRadialGradient(cloudX, cloudY, 1, cloudX, cloudY, radius);
-        cloud.addColorStop(0, `rgba(238, 206, 166, ${0.38 * vent.strength})`);
-        cloud.addColorStop(0.58, `rgba(127, 137, 134, ${0.24 * vent.strength})`);
+        cloud.addColorStop(0, `rgba(238, 206, 166, ${0.68 * vent.strength})`);
+        cloud.addColorStop(0.58, `rgba(127, 137, 134, ${0.46 * vent.strength})`);
         cloud.addColorStop(1, "rgba(83, 92, 91, 0)");
         context.fillStyle = cloud;
         context.beginPath();
         context.ellipse(cloudX, cloudY, radius, radius * 0.7, drift * 0.01, 0, Math.PI * 2);
+        context.fill();
+      }
+
+      for (let index = 0; index < 3; index += 1) {
+        const sparkX = vent.plumeX + Math.sin(time * 0.008 + index * 2.4) * 19 * scale;
+        const sparkY = vent.plumeY - (9 + index * 8) * scale;
+        context.beginPath();
+        context.arc(sparkX, sparkY, 1.5 * scale, 0, Math.PI * 2);
+        context.fillStyle = `rgba(255, 218, 133, ${0.75 * vent.strength})`;
         context.fill();
       }
     } else {
