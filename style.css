@@ -486,7 +486,7 @@ h1 span {
 }
 
 .aim-readout {
-  min-width: 47px;
+  min-width: 111px;
   padding-left: 7px;
   border-left: 1px solid rgba(220, 231, 228, 0.18);
   color: #ffbf80;

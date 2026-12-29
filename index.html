@@ -17,13 +17,13 @@
           height="720"
           role="application"
           tabindex="0"
-          aria-label="Interactive basalt lava tube. Drag an active heliostat mirror up or down to adjust its mount, or focus the scene and use the up and down arrow keys."
+          aria-label="Interactive basalt lava tube. Drag an active heliostat mirror horizontally to rotate it and vertically to tilt it. Use arrow keys for fine control."
           aria-describedby="mirror-controls-help"
         >
           A basalt lava tube with glowing geothermal fissures, a marked path, and reflective heliostat arrays.
         </canvas>
         <p class="screen-reader-only" id="mirror-controls-help">
-          Select a mirror by clicking or tapping it. Drag up or down to adjust its tilt. When the scene is focused, use the up and down arrow keys to adjust the selected mirror, or press Home to reset its angle.
+          Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use left and right arrow keys to rotate and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
         </p>
         <p class="screen-reader-only" id="mirror-live-status" aria-live="polite"></p>
 
@@ -87,10 +87,10 @@
 
         <div class="scene-label"><span class="live-dot"></span> LAVA TUBE 04 <span class="label-divider">/</span> 4,820 M ALT</div>
         <div class="interaction-hint" aria-hidden="true">
-          <span class="drag-icon">↕</span>
-          <span>DRAG MIRRORS TO AIM</span>
+          <span class="drag-icon">↔↕</span>
+          <span>DRAG TO ROTATE / TILT</span>
           <span class="hint-divider">·</span>
-          <span>↑ ↓</span>
+          <span>← → / ↑ ↓</span>
           <span class="aim-readout" id="aim-readout">A1 · 0°</span>
         </div>
 

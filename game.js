@@ -541,7 +541,8 @@ function requestRender() {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  const mirror = findMirror(canvasPoint(event));
+  const point = canvasPoint(event);
+  const mirror = findMirror(point);
   canvas.focus({ preventScroll: true });
   if (!mirror) {
     return;
@@ -549,7 +550,13 @@ canvas.addEventListener("pointerdown", (event) => {
 
   selectedMirror = mirror;
   hoveredMirror = mirror;
-  dragState = { pointerId: event.pointerId, startY: canvasPoint(event).y, startAngle: mirror.adjustment };
+  dragState = {
+    pointerId: event.pointerId,
+    startX: point.x,
+    startY: point.y,
+    startAzimuth: mirror.azimuth,
+    startElevation: mirror.elevation,
+  };
   canvas.setPointerCapture(event.pointerId);
   canvas.style.cursor = "grabbing";
   announceAim();
@@ -560,7 +567,17 @@ canvas.addEventListener("pointerdown", (event) => {
 canvas.addEventListener("pointermove", (event) => {
   const point = canvasPoint(event);
   if (dragState && dragState.pointerId === event.pointerId) {
-    selectedMirror.adjustment = clamp(dragState.startAngle + (dragState.startY - point.y) / 150, -0.55, 0.55);
+    const precision = event.shiftKey ? 0.25 : 1;
+    selectedMirror.azimuth = clamp(
+      dragState.startAzimuth + ((point.x - dragState.startX) / 220) * precision,
+      -0.8,
+      0.8,
+    );
+    selectedMirror.elevation = clamp(
+      dragState.startElevation + ((dragState.startY - point.y) / 220) * precision,
+      -0.55,
+      0.55,
+    );
     hoveredMirror = selectedMirror;
     canvas.style.cursor = "grabbing";
     announceAim(false);
@@ -597,11 +614,16 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 canvas.addEventListener("keydown", (event) => {
-  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+  const step = event.shiftKey ? 0.005 : 0.025;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const direction = event.key === "ArrowRight" ? 1 : -1;
+    selectedMirror.azimuth = clamp(selectedMirror.azimuth + direction * step, -0.8, 0.8);
+  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
     const direction = event.key === "ArrowUp" ? 1 : -1;
-    selectedMirror.adjustment = clamp(selectedMirror.adjustment + direction * 0.035, -0.55, 0.55);
+    selectedMirror.elevation = clamp(selectedMirror.elevation + direction * step, -0.55, 0.55);
   } else if (event.key === "Home") {
-    selectedMirror.adjustment = 0;
+    selectedMirror.azimuth = 0;
+    selectedMirror.elevation = 0;
   } else {
     return;
   }
