@@ -20,6 +20,7 @@ const LEVEL_CONFIGS = {
   2: { name: "HIGH PRESSURE FINALE", durationMs: 24 * 60_000, tutorial: false, ventsEnabled: true, shadowEnabled: true },
 };
 const SHADOW_DELAY_MS = 3_000;
+const SHADOW_TRAIL_DURATION_MS = 900;
 const SHADOW_HAZARD_RADIUS = 36;
 const MIN_ILLUMINATION_PERCENT = 80;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -46,7 +47,7 @@ const basaltVents = [
   { id: "V4", x: 930, y: 580, scale: 0.55, startDelay: 24_000, endX: 460, endY: 315, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 930, plumeY: 580, currentX: 930, currentY: 580 },
 ];
 const shadowPathHistory = [];
-const trailingShadow = { active: false, x: 0, y: 0 };
+const trailingShadow = { active: false, x: 0, y: 0, path: [] };
 const solarCollectors = [
   { id: "C1", x: 642, y: 360, phase: 0, scale: 0.82, receiving: false },
   { id: "C2", x: 642, y: 360, phase: (Math.PI * 2) / 3, scale: 0.82, receiving: false },
@@ -278,6 +279,7 @@ function updateShadowHazard(time) {
   const config = currentLevelConfig();
   if (!config.shadowEnabled) {
     trailingShadow.active = false;
+    trailingShadow.path = [];
     shadowStatus.hidden = true;
     shadowStatus.classList.remove("is-active", "is-paused");
     shadowPathHistory.length = 0;
@@ -287,6 +289,7 @@ function updateShadowHazard(time) {
   shadowStatus.hidden = false;
   if (reducedMotion.matches) {
     trailingShadow.active = false;
+    trailingShadow.path = [];
     shadowPathHistory.length = 0;
     shadowStatus.classList.remove("is-active");
     shadowStatus.classList.add("is-paused");
@@ -296,34 +299,53 @@ function updateShadowHazard(time) {
   shadowStatus.classList.remove("is-paused");
 
   const delayedTime = time - SHADOW_DELAY_MS;
-  let earlierPoint = null;
-  let laterPoint = null;
-  for (const point of shadowPathHistory) {
-    if (point.time <= delayedTime) {
-      earlierPoint = point;
-    } else {
-      laterPoint = point;
-      break;
-    }
-  }
-
-  if (!earlierPoint || !laterPoint) {
+  const delayedPoint = shadowPointAt(delayedTime);
+  if (!delayedPoint) {
     trailingShadow.active = false;
+    trailingShadow.path = [];
   } else {
-    const interval = laterPoint.time - earlierPoint.time;
-    const progress = interval > 0 ? (delayedTime - earlierPoint.time) / interval : 0;
-    trailingShadow.x = earlierPoint.x + (laterPoint.x - earlierPoint.x) * progress;
-    trailingShadow.y = earlierPoint.y + (laterPoint.y - earlierPoint.y) * progress;
+    trailingShadow.x = delayedPoint.x;
+    trailingShadow.y = delayedPoint.y;
     trailingShadow.active = true;
+    const trailStartTime = delayedTime - SHADOW_TRAIL_DURATION_MS;
+    const trailStart = shadowPointAt(trailStartTime);
+    trailingShadow.path = [
+      ...(trailStart ? [trailStart] : []),
+      ...shadowPathHistory.filter((point) => point.time > trailStartTime && point.time < delayedTime),
+      delayedPoint,
+    ];
   }
 
   const statusText = trailingShadow.active
-    ? "ECHO ACTIVE · 3S TRAIL"
+    ? "RETRACING · 3.0S DELAY"
     : "ECHO FORMING · 3S DELAY";
   shadowStatus.classList.toggle("is-active", trailingShadow.active);
   if (shadowStatus.textContent !== statusText) {
     shadowStatus.textContent = statusText;
   }
+}
+
+function shadowPointAt(time) {
+  if (time < 0 || shadowPathHistory.length === 0) {
+    return null;
+  }
+
+  for (let index = 0; index < shadowPathHistory.length; index += 1) {
+    const point = shadowPathHistory[index];
+    if (point.time === time) {
+      return point;
+    }
+    const laterPoint = shadowPathHistory[index + 1];
+    if (laterPoint && point.time < time && time < laterPoint.time) {
+      const progress = (time - point.time) / (laterPoint.time - point.time);
+      return {
+        time,
+        x: point.x + (laterPoint.x - point.x) * progress,
+        y: point.y + (laterPoint.y - point.y) * progress,
+      };
+    }
+  }
+  return null;
 }
 
 function recordShadowAimpoint(time) {
@@ -337,7 +359,7 @@ function recordShadowAimpoint(time) {
   }
   const aimpoint = selectedMirror.beam.closestPoint;
   shadowPathHistory.push({ time, x: aimpoint.x, y: aimpoint.y });
-  const oldestNeededTime = time - SHADOW_DELAY_MS - 250;
+  const oldestNeededTime = time - SHADOW_DELAY_MS - SHADOW_TRAIL_DURATION_MS - 250;
   while (shadowPathHistory.length > 2 && shadowPathHistory[1].time < oldestNeededTime) {
     shadowPathHistory.shift();
   }
@@ -365,13 +387,17 @@ function shadowCoverageForRay(point, direction, rayDistance) {
     return 0;
   }
 
-  const toShadowX = trailingShadow.x - point.x;
-  const toShadowY = trailingShadow.y - point.y;
-  const alongRay = clamp(toShadowX * direction.x + toShadowY * direction.y, 0, rayDistance);
-  const nearestX = point.x + direction.x * alongRay;
-  const nearestY = point.y + direction.y * alongRay;
-  const distance = Math.hypot(trailingShadow.x - nearestX, trailingShadow.y - nearestY);
-  return clamp(1 - distance / SHADOW_HAZARD_RADIUS, 0, 1);
+  let coverage = 0;
+  for (const shadowPoint of trailingShadow.path) {
+    const toShadowX = shadowPoint.x - point.x;
+    const toShadowY = shadowPoint.y - point.y;
+    const alongRay = clamp(toShadowX * direction.x + toShadowY * direction.y, 0, rayDistance);
+    const nearestX = point.x + direction.x * alongRay;
+    const nearestY = point.y + direction.y * alongRay;
+    const distance = Math.hypot(shadowPoint.x - nearestX, shadowPoint.y - nearestY);
+    coverage = Math.max(coverage, clamp(1 - distance / SHADOW_HAZARD_RADIUS, 0, 1));
+  }
+  return coverage;
 }
 
 function reflectedBeamFor(mirror) {
@@ -607,16 +633,16 @@ function updateLevelPresentation() {
     : `All three collectors held at 80% or higher for the full ${duration} cycle.`;
   canvas.textContent = config.tutorial
     ? "A controlled training room with a visible sun, incoming gold sunbeams, cyan reflected beams, and moving solar collectors on a marked track. The vent cycle is disabled."
-    : "A high-pressure basalt room with moving collectors, basalt vents that sweep marked routes across the collector track, and a three-second shadow trail that disrupts reflected sunlight.";
+    : "A high-pressure basalt room with moving collectors, basalt vents that sweep marked routes across the collector track, and a shadow that retraces the selected mirror aimpoint's path with an exact three-second delay.";
   canvas.setAttribute(
     "aria-label",
     config.tutorial
       ? "Level 1 controlled heliostat training room with moving collectors. Keep all three collectors at 80 percent illumination for 60 seconds; vent hazards are disabled."
-      : "Level 2 high-pressure finale. Keep all three moving collectors at 80 percent illumination for 24 minutes while basalt vents sweep marked routes across the collector track, disturbing mirrors and dimming collectors, and avoid a shadow trail three seconds behind the selected mirror aimpoint.",
+      : "Level 2 high-pressure finale. Keep all three moving collectors at 80 percent illumination for 24 minutes while basalt vents sweep marked routes across the collector track and a shadow retraces the selected mirror aimpoint's path exactly three seconds later.",
   );
   controlsHelp.textContent = config.tutorial
     ? "Level 1 is a controlled training room; basalt vent hazards are offline. Three collectors travel around the oval track. Keep each at or above 80 percent illumination for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes."
-    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Amber routes telegraph vents that sweep across the collector track; active hazard fields can dim passing collectors and buffet nearby mirrors. A shadow follows the selected mirror's aimpoint with a three-second delay and blocks reflected sunlight where it crosses a beam. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt. When the canvas is focused, Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
+    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Amber routes telegraph vents that sweep across the collector track; active hazard fields can dim passing collectors and buffet nearby mirrors. The shadow records the selected mirror's aimpoint path, then retraces it with an exact three-second delay; its violet trail blocks reflected sunlight where it crosses a beam. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt. When the canvas is focused, Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
 }
 
 function selectLevel(level) {
@@ -1325,6 +1351,33 @@ function drawShadowHazard(time) {
   }
 
   const pulse = 0.82 + Math.sin(time * 0.006) * 0.12;
+  if (trailingShadow.path.length > 1) {
+    context.save();
+    context.beginPath();
+    context.moveTo(trailingShadow.path[0].x, trailingShadow.path[0].y);
+    for (const point of trailingShadow.path.slice(1)) {
+      context.lineTo(point.x, point.y);
+    }
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.strokeStyle = "rgba(90, 67, 123, 0.38)";
+    context.lineWidth = 9;
+    context.stroke();
+    context.setLineDash([5, 6]);
+    context.strokeStyle = `rgba(208, 174, 255, ${0.76 * pulse})`;
+    context.lineWidth = 2;
+    context.stroke();
+    context.setLineDash([]);
+    for (let index = 0; index < trailingShadow.path.length; index += 8) {
+      const point = trailingShadow.path[index];
+      context.beginPath();
+      context.arc(point.x, point.y, 2, 0, Math.PI * 2);
+      context.fillStyle = `rgba(224, 202, 255, ${0.5 * pulse})`;
+      context.fill();
+    }
+    context.restore();
+  }
+
   const gradient = context.createRadialGradient(
     trailingShadow.x, trailingShadow.y, 2,
     trailingShadow.x, trailingShadow.y, SHADOW_HAZARD_RADIUS,
@@ -1357,7 +1410,7 @@ function drawShadowHazard(time) {
   context.fillStyle = "#eee0ff";
   context.font = "bold 8px Consolas, monospace";
   context.textAlign = "center";
-  context.fillText("SHADOW ECHO", trailingShadow.x, trailingShadow.y - SHADOW_HAZARD_RADIUS - 5);
+  context.fillText("3S ECHO · RETRACING", trailingShadow.x, trailingShadow.y - SHADOW_HAZARD_RADIUS - 5);
   context.restore();
 }
 
