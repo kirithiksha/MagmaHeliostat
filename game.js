@@ -45,9 +45,11 @@ function angleDegrees(mirror) {
   return Math.round((mirror.adjustment * 180) / Math.PI);
 }
 
-function announceAim() {
+function announceAim(announce = true) {
   aimReadout.textContent = `${selectedMirror.id} · ${angleDegrees(selectedMirror)}°`;
-  liveStatus.textContent = `Mirror ${selectedMirror.id}, ${angleDegrees(selectedMirror)} degrees.`;
+  if (announce) {
+    liveStatus.textContent = `Mirror ${selectedMirror.id}, ${angleDegrees(selectedMirror)} degrees.`;
+  }
 }
 
 function polygon(points, fillStyle) {
@@ -328,39 +330,104 @@ function drawBasaltOutcrops() {
   strokeLine([[1086, 549], [1063, 560], [1054, 575]], "#ff7540", 2, 0.38);
 }
 
-function drawCollector(x, y, scale, tilt, active = true) {
+function drawCollector(mirror, time) {
+  const { x, y, scale, active, id, phase, adjustment } = mirror;
+  const selected = mirror === selectedMirror;
+  const hovered = mirror === hoveredMirror;
+  const tracking = active ? Math.sin(time * 0.00065 + phase) * 0.025 : 0;
+  const tilt = adjustment + tracking;
+
   context.save();
   context.translate(x, y);
   context.scale(scale, scale);
 
-  const mast = context.createLinearGradient(-3, -74, 6, 0);
-  mast.addColorStop(0, "#a9a39a");
-  mast.addColorStop(0.45, "#55575a");
-  mast.addColorStop(1, "#24292c");
-  polygon([[-4, -2], [-2, -61], [3, -70], [7, -1]], mast);
-  polygon([[-17, 0], [17, 0], [25, 8], [-25, 8]], "#343538");
-  strokeLine([[-23, 6], [0, 1], [23, 6]], "#858075", 1, 0.7);
-  strokeLine([[-2, -58], [-24, -34], [16, -8]], "#77736f", 2, 0.8);
-  strokeLine([[3, -60], [26, -35], [-14, -8]], "#625e5a", 2, 0.8);
+  context.fillStyle = "rgba(5, 8, 9, 0.58)";
+  context.beginPath();
+  context.ellipse(0, 5, 30, 7, 0, 0, Math.PI * 2);
+  context.fill();
+  polygon([[-24, 2], [-17, -7], [16, -7], [25, 2], [18, 9], [-17, 9]], "#343837");
+  polygon([[-17, -7], [-10, -12], [12, -12], [18, -7], [14, -2], [-14, -2]], "#77746d");
+  strokeLine([[-18, 3], [0, 0], [19, 3]], "#aaa092", 1, 0.55);
 
+  const mount = context.createLinearGradient(-4, -67, 6, 0);
+  mount.addColorStop(0, "#d0c9b7");
+  mount.addColorStop(0.25, "#8b8a81");
+  mount.addColorStop(0.7, "#555b5a");
+  mount.addColorStop(1, "#282d2e");
+  polygon([[-5, -3], [-3, -56], [1, -67], [6, -57], [8, -2]], mount);
+  strokeLine([[-2, -55], [-23, -33], [0, -9]], "#8d8b81", 2, 0.82);
+  strokeLine([[3, -55], [24, -33], [2, -9]], "#565d5c", 2, 0.92);
+
+  context.fillStyle = active ? "#d59a62" : "#6b6660";
+  context.beginPath();
+  context.arc(0, -58, 7, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#242a2b";
+  context.beginPath();
+  context.arc(0, -58, 3.3, 0, Math.PI * 2);
+  context.fill();
+
+  context.save();
   context.translate(0, -65);
   context.rotate(tilt);
-  const panel = context.createLinearGradient(-42, -17, 42, 18);
-  if (active) {
-    panel.addColorStop(0, "#a3c2c3");
-    panel.addColorStop(0.3, "#628b99");
-    panel.addColorStop(0.72, "#34576b");
-    panel.addColorStop(1, "#182e3e");
-  } else {
-    panel.addColorStop(0, "#5e6665");
-    panel.addColorStop(1, "#262a2b");
+  const corners = [[-43, -14], [36, -19], [45, 9], [-33, 17]];
+  const highlighted = active && (selected || hovered);
+  if (highlighted) {
+    context.shadowColor = selected ? "rgba(255, 174, 103, 0.8)" : "rgba(116, 222, 228, 0.8)";
+    context.shadowBlur = 17;
   }
-  polygon([[-43, -14], [36, -19], [45, 9], [-33, 17]], panel);
-  strokeLine([[-43, -14], [36, -19], [45, 9], [-33, 17], [-43, -14]], "#c0d0c8", 1.2, active ? 0.8 : 0.25);
-  strokeLine([[-16, -16], [-7, 15]], "#b7c5bf", 0.8, 0.46);
-  strokeLine([[11, -18], [20, 12]], "#b7c5bf", 0.8, 0.42);
-  strokeLine([[-40, -1], [42, -5]], "#b7c5bf", 0.8, 0.4);
-  polygon([[-8, -17], [4, -18], [12, 13], [0, 14]], "rgba(255, 244, 221, 0.19)");
+
+  polygon([[-47, -17], [38, -23], [50, 10], [-35, 22]], active ? "#b3bab2" : "#555c5b");
+  const mirrorFace = context.createLinearGradient(-35, -22, 28, 20);
+  if (active) {
+    mirrorFace.addColorStop(0, "#f1eee0");
+    mirrorFace.addColorStop(0.18, "#b9d8d7");
+    mirrorFace.addColorStop(0.46, "#5c9aa6");
+    mirrorFace.addColorStop(0.7, "#315d71");
+    mirrorFace.addColorStop(1, "#203343");
+  } else {
+    mirrorFace.addColorStop(0, "#8a908a");
+    mirrorFace.addColorStop(1, "#303839");
+  }
+  polygon(corners, mirrorFace);
+  context.shadowBlur = 0;
+
+  context.save();
+  context.beginPath();
+  context.moveTo(corners[0][0], corners[0][1]);
+  for (let index = 1; index < corners.length; index += 1) {
+    context.lineTo(corners[index][0], corners[index][1]);
+  }
+  context.closePath();
+  context.clip();
+  const glintX = -27 + ((time * 0.018 + phase * 13) % 65);
+  polygon([[glintX - 19, -23], [glintX - 5, -23], [glintX + 24, 21], [glintX + 10, 21]],
+    active ? "rgba(255, 255, 231, 0.43)" : "rgba(255, 255, 231, 0.12)");
+  context.restore();
+
+  strokeLine([[-43, -14], [36, -19], [45, 9], [-33, 17], [-43, -14]],
+    "#e1e8dd", 1.4, active ? 0.96 : 0.38);
+  strokeLine([[-17, -15], [-8, 16]], "#e2ece5", 1, active ? 0.72 : 0.22);
+  strokeLine([[10, -17], [19, 13]], "#d9e9e7", 1, active ? 0.7 : 0.2);
+  strokeLine([[-39, -1], [42, -5]], "#d9e9e7", 1, active ? 0.72 : 0.2);
+
+  if (highlighted) {
+    context.beginPath();
+    context.ellipse(0, 0, 55, 31, 0, 0, Math.PI * 2);
+    context.strokeStyle = selected ? "#ffc17e" : "#8be1e4";
+    context.lineWidth = 2;
+    context.stroke();
+    strokeLine([[-61, 0], [-51, 0]], selected ? "#ffc17e" : "#8be1e4", 2);
+    strokeLine([[51, 0], [61, 0]], selected ? "#ffc17e" : "#8be1e4", 2);
+    if (scale > 0.5) {
+      context.fillStyle = "#fff0d7";
+      context.font = "bold 9px Consolas, monospace";
+      context.textAlign = "center";
+      context.fillText(id, 0, 43);
+    }
+  }
+
+  context.restore();
   context.restore();
 }
 
@@ -383,32 +450,18 @@ function drawReceiver(time) {
 }
 
 function drawLightPaths(time) {
-  const shimmer = 0.42 + Math.sin(time * 0.0015) * 0.08;
-  const beams = [
-    [[501, 390], [575, 373], [635, 362]],
-    [[780, 390], [706, 373], [649, 362]],
-    [[441, 425], [559, 383], [634, 364]],
-    [[843, 426], [724, 383], [650, 364]],
-  ];
-  for (const beam of beams) {
-    strokeLine(beam, "#ff884a", 8, 0.055);
-    strokeLine(beam, "#ffd09a", 1.2, shimmer);
+  for (const mirror of mirrors) {
+    if (!mirror.active) {
+      continue;
+    }
+
+    const focused = mirror === selectedMirror || mirror === hoveredMirror;
+    const targetX = 642 + Math.sin(mirror.adjustment) * 238;
+    const targetY = 358 - mirror.adjustment * 88;
+    const beam = [[mirror.x, mirror.y - 65 * mirror.scale], [targetX, targetY]];
+    strokeLine(beam, "#ff884a", focused ? 10 : 5, focused ? 0.12 : 0.035);
+    strokeLine(beam, "#ffd09a", focused ? 2 : 1, focused ? 0.78 : 0.22);
   }
-}
-
-function drawDistantCollectors(time) {
-  drawCollector(514, 405, 0.34, Math.sin(time * 0.00065) * 0.035, true);
-  drawCollector(770, 405, 0.34, 0.06 + Math.sin(time * 0.0007 + 1) * 0.035, true);
-  drawCollector(446, 454, 0.45, -0.08 + Math.sin(time * 0.00062 + 2) * 0.03, true);
-  drawCollector(838, 454, 0.45, 0.12 + Math.sin(time * 0.00075 + 4) * 0.04, true);
-  drawCollector(925, 470, 0.4, -0.06 + Math.sin(time * 0.0008 + 5) * 0.025, false);
-}
-
-function drawNearCollectors(time) {
-  drawCollector(348, 548, 0.64, -0.08 + Math.sin(time * 0.00065 + 1) * 0.035, true);
-  drawCollector(930, 548, 0.64, 0.07 + Math.sin(time * 0.00075 + 3) * 0.04, true);
-  drawCollector(292, 625, 0.79, -0.1 + Math.sin(time * 0.0007 + 2) * 0.03, true);
-  drawCollector(988, 625, 0.79, 0.13 + Math.sin(time * 0.0006 + 4) * 0.03, false);
 }
 
 function drawLandscape(time) {
@@ -420,8 +473,9 @@ function drawLandscape(time) {
   drawGeothermalVents(time);
   drawLightPaths(time);
   drawReceiver(time);
-  drawDistantCollectors(time);
-  drawNearCollectors(time);
+  for (const mirror of mirrors) {
+    drawCollector(mirror, time);
+  }
 
   const vignette = context.createRadialGradient(650, 365, 180, 650, 365, 790);
   vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
@@ -430,16 +484,121 @@ function drawLandscape(time) {
   context.fillRect(0, 0, WIDTH, HEIGHT);
 }
 
-function render(time) {
-  context.clearRect(0, 0, WIDTH, HEIGHT);
-  drawLandscape(reducedMotion.matches ? 0 : time);
-  if (!reducedMotion.matches) {
-    window.requestAnimationFrame(render);
-  }
+function canvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - bounds.left) / bounds.width) * WIDTH,
+    y: ((event.clientY - bounds.top) / bounds.height) * HEIGHT,
+  };
 }
 
-window.requestAnimationFrame(render);
+function findMirror(point) {
+  let nearest = null;
+  let nearestDistance = Infinity;
 
-reducedMotion.addEventListener("change", () => {
-  window.requestAnimationFrame(render);
+  for (const mirror of mirrors) {
+    if (!mirror.active) {
+      continue;
+    }
+    const halfWidth = Math.max(22, 52 * mirror.scale);
+    const halfHeight = Math.max(18, 39 * mirror.scale);
+    const dx = (point.x - mirror.x) / halfWidth;
+    const dy = (point.y - (mirror.y - 65 * mirror.scale)) / halfHeight;
+    const distance = dx * dx + dy * dy;
+    if (distance <= 1 && distance < nearestDistance) {
+      nearest = mirror;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+function requestRender() {
+  if (frameQueued) {
+    return;
+  }
+  frameQueued = true;
+  window.requestAnimationFrame((time) => {
+    frameQueued = false;
+    context.clearRect(0, 0, WIDTH, HEIGHT);
+    drawLandscape(reducedMotion.matches ? 0 : time);
+    if (!reducedMotion.matches) {
+      requestRender();
+    }
+  });
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  const mirror = findMirror(canvasPoint(event));
+  canvas.focus({ preventScroll: true });
+  if (!mirror) {
+    return;
+  }
+
+  selectedMirror = mirror;
+  hoveredMirror = mirror;
+  dragState = { pointerId: event.pointerId, startY: canvasPoint(event).y, startAngle: mirror.adjustment };
+  canvas.setPointerCapture(event.pointerId);
+  canvas.style.cursor = "grabbing";
+  announceAim();
+  requestRender();
+  event.preventDefault();
 });
+
+canvas.addEventListener("pointermove", (event) => {
+  const point = canvasPoint(event);
+  if (dragState && dragState.pointerId === event.pointerId) {
+    selectedMirror.adjustment = clamp(dragState.startAngle + (dragState.startY - point.y) / 150, -0.55, 0.55);
+    hoveredMirror = selectedMirror;
+    canvas.style.cursor = "grabbing";
+    announceAim(false);
+    requestRender();
+    return;
+  }
+
+  const mirror = findMirror(point);
+  if (mirror !== hoveredMirror) {
+    hoveredMirror = mirror;
+    canvas.style.cursor = mirror ? "grab" : "default";
+    requestRender();
+  }
+});
+
+function endDrag(event) {
+  if (!dragState || dragState.pointerId !== event.pointerId) {
+    return;
+  }
+  dragState = null;
+  canvas.style.cursor = hoveredMirror ? "grab" : "default";
+  announceAim();
+  requestRender();
+}
+
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("pointerleave", () => {
+  if (!dragState) {
+    hoveredMirror = null;
+    canvas.style.cursor = "default";
+    requestRender();
+  }
+});
+
+canvas.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    const direction = event.key === "ArrowUp" ? 1 : -1;
+    selectedMirror.adjustment = clamp(selectedMirror.adjustment + direction * 0.035, -0.55, 0.55);
+  } else if (event.key === "Home") {
+    selectedMirror.adjustment = 0;
+  } else {
+    return;
+  }
+
+  event.preventDefault();
+  announceAim();
+  requestRender();
+});
+
+announceAim();
+requestRender();
+reducedMotion.addEventListener("change", requestRender);
