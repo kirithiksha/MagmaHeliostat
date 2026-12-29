@@ -3,23 +3,114 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#171316">
+    <meta name="theme-color" content="#10151b">
     <title>Magma Heliostat</title>
     <link rel="stylesheet" href="style.css">
     <script src="game.js" defer></script>
   </head>
   <body>
-    <main class="game">
-      <h1>Magma Heliostat</h1>
-      <canvas
-        id="game-canvas"
-        width="1280"
-        height="720"
-        role="img"
-        aria-label="Magma Heliostat game canvas. Gameplay is not yet available."
-      >
-        Your browser does not support the HTML canvas element.
-      </canvas>
+    <main class="game-shell">
+      <section class="stage" aria-label="Magma Heliostat game interface">
+        <canvas
+          id="game-canvas"
+          width="1280"
+          height="720"
+          role="img"
+          aria-label="Volcanic caldera with basalt heliostat assemblies reflecting sunlight toward a central receiver."
+        >
+          A volcanic landscape with solar mirror arrays beneath a setting sun.
+        </canvas>
+
+        <header class="topbar">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"><span></span></span>
+            <div>
+              <p class="eyebrow">FIELD OPERATIONS <span>·</span> SECTOR 04</p>
+              <h1>MAGMA <span>HELIOSTAT</span></h1>
+            </div>
+          </div>
+          <div class="top-status">
+            <div class="status-pill"><span class="live-dot"></span> GRID ONLINE</div>
+            <div class="cycle">
+              <span class="eyebrow">SOL CYCLE</span>
+              <strong>18:42 <span>/ 24:00</span></strong>
+            </div>
+            <div class="crew-badge"><span>✦</span> 03</div>
+          </div>
+        </header>
+
+        <aside class="mission-panel glass-panel">
+          <div class="panel-heading">
+            <span class="eyebrow">PRIMARY DIRECTIVE</span>
+            <span class="mission-number">#07</span>
+          </div>
+          <h2>Charge the<br>Caldera Core</h2>
+          <p class="panel-copy">Align the mirror field to reach peak thermal output.</p>
+          <div class="progress-label">
+            <span>CORE CHARGE</span>
+            <strong>68<span>%</span></strong>
+          </div>
+          <div class="progress-track"><span></span></div>
+          <div class="mission-foot">
+            <span><i class="tiny-icon target-icon"></i> TARGET</span>
+            <strong>1,200 MWh</strong>
+          </div>
+        </aside>
+
+        <aside class="telemetry-panel glass-panel">
+          <div class="panel-heading">
+            <span class="eyebrow">LIVE TELEMETRY</span>
+            <span class="signal"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="output-value">84.6 <span>MW</span></div>
+          <div class="output-caption"><span class="trend">↗ 12.8%</span> <span>ARRAY OUTPUT</span></div>
+          <div class="chart" aria-hidden="true">
+            <svg viewBox="0 0 260 48" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#ff9b58" stop-opacity=".30"/>
+                  <stop offset="1" stop-color="#ff9b58" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path class="chart-area" d="M0 40 L24 34 L47 36 L70 23 L94 28 L117 18 L140 25 L163 13 L187 18 L210 8 L235 14 L260 3 L260 48 L0 48 Z"/>
+              <path class="chart-line" d="M0 40 L24 34 L47 36 L70 23 L94 28 L117 18 L140 25 L163 13 L187 18 L210 8 L235 14 L260 3"/>
+            </svg>
+          </div>
+          <div class="telemetry-foot"><span>PREV. CYCLE</span><strong>71.2 MW</strong></div>
+        </aside>
+
+        <div class="scene-label"><span class="live-dot"></span> CALDERA BASIN <span class="label-divider">/</span> 4,820 M ALT</div>
+
+        <section class="bottom-hud" aria-label="Heliostat field status">
+          <div class="receiver-status glass-panel">
+            <div class="receiver-icon" aria-hidden="true"><span></span></div>
+            <div class="receiver-text">
+              <span class="eyebrow">CENTRAL RECEIVER</span>
+              <strong>CALDERA-01 <span class="online-tag">STABLE</span></strong>
+            </div>
+            <div class="receiver-temp"><strong>842°</strong><span>CORE TEMP</span></div>
+          </div>
+          <div class="array-status glass-panel">
+            <div class="array-title">
+              <span class="eyebrow">HELIOSTAT ARRAY</span>
+              <strong>SECTOR 04 <span>·</span> <span class="array-count">12 / 16 ACTIVE</span></strong>
+            </div>
+            <div class="array-units" aria-label="12 of 16 collectors active">
+              <i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i>
+              <i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i>
+              <i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i>
+              <i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="environment-status">
+            <span class="wind-icon" aria-hidden="true">≋</span>
+            <div><span class="eyebrow">SURFACE WIND</span><strong>12 <small>KM/H</small></strong></div>
+            <span class="env-divider"></span>
+            <div class="weather"><span class="eyebrow">CONDITIONS</span><strong><i></i> ASH HAZE</strong></div>
+          </div>
+        </section>
+        <div class="corner-coordinates">LAT 18° 32′ S <span>·</span> LONG 27° 14′ E</div>
+      </section>
     </main>
   </body>
 </html>
