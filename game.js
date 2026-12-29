@@ -337,8 +337,7 @@ function drawCollector(mirror, time) {
   const { x, y, scale, active, id, phase, visualAzimuth, visualElevation } = mirror;
   const selected = mirror === selectedMirror;
   const hovered = mirror === hoveredMirror;
-  const tracking = active ? Math.sin(time * 0.00065 + phase) * 0.025 : 0;
-  const tilt = visualElevation + tracking;
+  const tilt = visualElevation;
 
   context.save();
   context.translate(x, y);
@@ -453,7 +452,7 @@ function drawReceiver(time) {
   strokeLine([[668, 379], [680, 386]], "#958777", 2, 0.72);
 }
 
-function drawLightPaths(time) {
+function drawLightPaths() {
   for (const mirror of mirrors) {
     if (!mirror.active) {
       continue;
@@ -484,7 +483,7 @@ function drawLandscape(time) {
   drawTubeFloor(time);
   drawBasaltOutcrops();
   drawGeothermalVents(time);
-  drawLightPaths(time);
+  drawLightPaths();
   drawReceiver(time);
   for (const mirror of mirrors) {
     drawCollector(mirror, time);
