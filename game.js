@@ -38,11 +38,12 @@ const VENT_CYCLE_MS = 30_000;
 const VENT_WARNING_MS = 1_800;
 const VENT_ERUPTION_MS = 3_200;
 const VENT_COOLDOWN_MS = 900;
+const VENT_HAZARD_RADIUS = 74;
 const basaltVents = [
-  { id: "V1", x: 262, y: 484, scale: 0.85, startDelay: 3_000, endX: 348, endY: 506, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 262, plumeY: 484 },
-  { id: "V2", x: 1030, y: 474, scale: 0.72, startDelay: 10_000, endX: 930, endY: 506, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 1030, plumeY: 474 },
-  { id: "V3", x: 365, y: 589, scale: 0.52, startDelay: 17_000, endX: 292, endY: 573, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 365, plumeY: 589 },
-  { id: "V4", x: 930, y: 580, scale: 0.55, startDelay: 24_000, endX: 838, endY: 433, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 930, plumeY: 580 },
+  { id: "V1", x: 262, y: 484, scale: 0.85, startDelay: 3_000, endX: 860, endY: 320, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 262, plumeY: 484, currentX: 262, currentY: 484 },
+  { id: "V2", x: 1030, y: 474, scale: 0.72, startDelay: 10_000, endX: 420, endY: 320, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 1030, plumeY: 474, currentX: 1030, currentY: 474 },
+  { id: "V3", x: 365, y: 589, scale: 0.52, startDelay: 17_000, endX: 820, endY: 315, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 365, plumeY: 589, currentX: 365, currentY: 589 },
+  { id: "V4", x: 930, y: 580, scale: 0.55, startDelay: 24_000, endX: 460, endY: 315, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 930, plumeY: 580, currentX: 930, currentY: 580 },
 ];
 const shadowPathHistory = [];
 const trailingShadow = { active: false, x: 0, y: 0 };
@@ -77,6 +78,7 @@ const environmentAirflowLabel = document.getElementById("environment-airflow-lab
 const environmentAirflowValue = document.getElementById("environment-airflow-value");
 const environmentConditionLabel = document.getElementById("environment-condition-label");
 const environmentConditionValue = document.getElementById("environment-condition-value");
+const ventLegend = document.getElementById("vent-legend");
 const shadowLegend = document.getElementById("shadow-legend");
 const completionKicker = document.getElementById("completion-kicker");
 const completionTitle = document.getElementById("completion-title");
@@ -106,7 +108,8 @@ if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(simulationCoordinate instanceof HTMLElement)
   || !(environmentAirflowLabel instanceof HTMLElement) || !(environmentAirflowValue instanceof HTMLElement)
   || !(environmentConditionLabel instanceof HTMLElement) || !(environmentConditionValue instanceof HTMLElement)
-  || !(shadowLegend instanceof HTMLElement) || !(completionKicker instanceof HTMLElement)
+  || !(ventLegend instanceof HTMLElement) || !(shadowLegend instanceof HTMLElement)
+  || !(completionKicker instanceof HTMLElement)
   || !(completionTitle instanceof HTMLElement) || !(completionCopy instanceof HTMLElement)) {
   throw new Error("Required heliostat gameplay interface elements were not found.");
 }
@@ -134,6 +137,14 @@ function currentLevelConfig() {
     throw new Error(`Configuration for level ${currentLevel} is unavailable.`);
   }
   return config;
+}
+
+function positionVentOnRoute(vent, progress) {
+  const easedProgress = progress * progress * (3 - 2 * progress);
+  vent.currentX = vent.x + (vent.endX - vent.x) * easedProgress;
+  vent.currentY = vent.y + (vent.endY - vent.y) * easedProgress;
+  vent.plumeX = vent.currentX;
+  vent.plumeY = vent.currentY;
 }
 
 function angleDegrees(angle) {
@@ -169,8 +180,7 @@ function updateVentHazards(time) {
       vent.state = "dormant";
       vent.progress = 0;
       vent.strength = 0;
-      vent.plumeX = vent.x;
-      vent.plumeY = vent.y;
+      positionVentOnRoute(vent, 0);
     }
     for (const mirror of mirrors) {
       mirror.ventSeverity = 0;
@@ -195,8 +205,7 @@ function updateVentHazards(time) {
       vent.state = "dormant";
       vent.progress = 0;
       vent.strength = 0;
-      vent.plumeX = vent.x;
-      vent.plumeY = vent.y;
+      positionVentOnRoute(vent, 0);
       continue;
     }
 
@@ -205,27 +214,23 @@ function updateVentHazards(time) {
       vent.state = "warning";
       vent.progress = cycleTime / VENT_WARNING_MS;
       vent.strength = 0;
-      vent.plumeX = vent.x;
-      vent.plumeY = vent.y;
+      positionVentOnRoute(vent, 0);
     } else if (cycleTime < VENT_WARNING_MS + VENT_ERUPTION_MS) {
       vent.state = "erupting";
       vent.progress = (cycleTime - VENT_WARNING_MS) / VENT_ERUPTION_MS;
-      const easedProgress = vent.progress * vent.progress * (3 - 2 * vent.progress);
       vent.strength = Math.sin(Math.PI * vent.progress);
-      vent.plumeX = vent.x + (vent.endX - vent.x) * easedProgress;
-      vent.plumeY = vent.y + (vent.endY - vent.y) * easedProgress;
+      positionVentOnRoute(vent, vent.progress);
     } else if (cycleTime < VENT_WARNING_MS + VENT_ERUPTION_MS + VENT_COOLDOWN_MS) {
       vent.state = "cooling";
-      vent.progress = 1;
+      const cooldownProgress = (cycleTime - VENT_WARNING_MS - VENT_ERUPTION_MS) / VENT_COOLDOWN_MS;
+      vent.progress = 1 - cooldownProgress;
       vent.strength = 0;
-      vent.plumeX = vent.endX;
-      vent.plumeY = vent.endY;
+      positionVentOnRoute(vent, vent.progress);
     } else {
       vent.state = "dormant";
       vent.progress = 0;
       vent.strength = 0;
-      vent.plumeX = vent.x;
-      vent.plumeY = vent.y;
+      positionVentOnRoute(vent, 0);
     }
   }
 
@@ -237,8 +242,8 @@ function updateVentHazards(time) {
       if (vent.state !== "erupting") {
         continue;
       }
-      const distance = Math.hypot(point.x - vent.plumeX, point.y - vent.plumeY);
-      const proximity = clamp(1 - distance / 64, 0, 1);
+      const distance = Math.hypot(point.x - vent.currentX, point.y - vent.currentY);
+      const proximity = clamp(1 - distance / VENT_HAZARD_RADIUS, 0, 1);
       const disturbance = proximity * proximity * vent.strength;
       if (disturbance > strongestDisturbance) {
         strongestDisturbance = disturbance;
@@ -254,12 +259,12 @@ function updateVentHazards(time) {
   const coolingVent = basaltVents.find((vent) => vent.state === "cooling");
   const state = activeVent ? "erupting" : warningVent ? "warning" : coolingVent ? "cooling" : "quiet";
   const statusText = activeVent
-    ? `${activeVent.id} · ERUPTION / MIRRORS BUFFETED`
+    ? `${activeVent.id} · MOVING ERUPTION / ARRAY AT RISK`
     : warningVent
-      ? `${warningVent.id} · PRESSURE RISING`
+      ? `${warningVent.id} · ROUTE MARKED / PRESSURE RISING`
       : coolingVent
-        ? `${coolingVent.id} · CRUST COOLING`
-        : "NO PRESSURE BUILD-UP";
+        ? `${coolingVent.id} · COOLING / ROUTE CLEARING`
+        : "DORMANT · ROUTES CLEAR";
   for (const status of ["quiet", "warning", "erupting", "cooling"]) {
     ventStatus.classList.toggle(`is-${status}`, state === status);
   }
@@ -445,7 +450,16 @@ function updateCollectorReception() {
 
   for (const collector of solarCollectors) {
     const ratio = collector.mirrorCount > 0 ? collector.power / collector.mirrorCount : 0;
-    collector.illumination = Math.round(ratio * 100);
+    let ventSeverity = 0;
+    for (const vent of basaltVents) {
+      if (vent.state !== "erupting") {
+        continue;
+      }
+      const distance = Math.hypot(collector.x - vent.currentX, collector.y - vent.currentY);
+      const exposure = clamp(1 - distance / VENT_HAZARD_RADIUS, 0, 1) * vent.strength;
+      ventSeverity = Math.max(ventSeverity, exposure);
+    }
+    collector.illumination = Math.round(ratio * (1 - ventSeverity * 0.16) * 100);
     collector.receiving = collector.illumination > 0;
 
     const display = collectorReadouts.get(collector.id);
@@ -550,7 +564,7 @@ function updateTutorial() {
     stepLabel = objectiveComplete ? `LEVEL ${level} CLEAR` : "FINAL";
     stepCopy = objectiveComplete
       ? `All three collectors held at 80% or higher for the full ${formatObjectiveTime(config.durationMs)} cycle.`
-      : `Hold all 3 collectors at 80%+ for ${formatObjectiveTime(config.durationMs)}. Cycle the vents and watch the 3-second shadow trail.`;
+      : `Hold all 3 collectors at 80%+ for ${formatObjectiveTime(config.durationMs)}. Watch amber routes: moving eruptions cross the collector track, dim collectors, and buffet nearby mirrors. Track the 3-second shadow.`;
   }
   if (tutorialStepLabel.textContent !== stepLabel) {
     tutorialStepLabel.textContent = stepLabel;
@@ -575,7 +589,7 @@ function updateLevelPresentation() {
   objectiveTotal.textContent = ` / ${duration}`;
   objectiveProgress.setAttribute("aria-valuemax", String(config.durationMs / 1000));
   sceneRoomName.textContent = config.tutorial ? "TRAINING ROOM 01" : "BASALT CRUST FINALE";
-  sceneRoomDetail.textContent = config.tutorial ? "VENTS OFFLINE" : "VENTS CYCLING";
+  sceneRoomDetail.textContent = config.tutorial ? "VENTS OFFLINE" : "VENTS SWEEPING";
   environmentAirflowLabel.textContent = config.tutorial ? "ROOM AIRFLOW" : "PRESSURE";
   environmentAirflowValue.textContent = config.tutorial ? "LOW" : "HIGH";
   environmentConditionLabel.textContent = config.tutorial ? "VENT CYCLE" : "SHADOW TRAIL";
@@ -584,6 +598,7 @@ function updateLevelPresentation() {
     ? "SIMULATION · TRAINING BAY 01"
     : "SIMULATION · PRESSURE VAULT";
   shadowStatus.hidden = !config.shadowEnabled;
+  ventLegend.hidden = !config.ventsEnabled;
   shadowLegend.hidden = !config.shadowEnabled;
   completionKicker.textContent = `LEVEL ${level} CLEAR`;
   completionTitle.textContent = config.tutorial ? "Tutorial complete" : "Finale complete";
@@ -592,16 +607,16 @@ function updateLevelPresentation() {
     : `All three collectors held at 80% or higher for the full ${duration} cycle.`;
   canvas.textContent = config.tutorial
     ? "A controlled training room with a visible sun, incoming gold sunbeams, cyan reflected beams, and moving solar collectors on a marked track. The vent cycle is disabled."
-    : "A high-pressure basalt room with moving collectors, cycling vents, and a three-second shadow trail that disrupts reflected sunlight.";
+    : "A high-pressure basalt room with moving collectors, basalt vents that sweep marked routes across the collector track, and a three-second shadow trail that disrupts reflected sunlight.";
   canvas.setAttribute(
     "aria-label",
     config.tutorial
       ? "Level 1 controlled heliostat training room with moving collectors. Keep all three collectors at 80 percent illumination for 60 seconds; vent hazards are disabled."
-      : "Level 2 high-pressure finale. Keep all three moving collectors at 80 percent illumination for 24 minutes while cycling basalt vents and avoiding a shadow trail three seconds behind the selected mirror aimpoint.",
+      : "Level 2 high-pressure finale. Keep all three moving collectors at 80 percent illumination for 24 minutes while basalt vents sweep marked routes across the collector track, disturbing mirrors and dimming collectors, and avoid a shadow trail three seconds behind the selected mirror aimpoint.",
   );
   controlsHelp.textContent = config.tutorial
     ? "Level 1 is a controlled training room; basalt vent hazards are offline. Three collectors travel around the oval track. Keep each at or above 80 percent illumination for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes."
-    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Basalt vents warn before erupting and buffet nearby mirrors. A shadow follows the selected mirror's aimpoint with a three-second delay and blocks reflected sunlight where it crosses a beam. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt. When the canvas is focused, Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
+    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Amber routes telegraph vents that sweep across the collector track; active hazard fields can dim passing collectors and buffet nearby mirrors. A shadow follows the selected mirror's aimpoint with a three-second delay and blocks reflected sunlight where it crosses a beam. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt. When the canvas is focused, Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
 }
 
 function selectLevel(level) {
@@ -802,62 +817,101 @@ function drawTubeWalls() {
 
 function drawGeothermalVents(time) {
   for (const vent of basaltVents) {
-    const pulse = 0.55 + Math.sin(time * 0.0014 + vent.x) * 0.12;
+    const x = vent.currentX;
+    const y = vent.currentY;
+    const pulse = 0.5 + Math.sin(time * 0.0014 + vent.x) * 0.12;
     const warningPulse = 0.45 + Math.sin(time * 0.009) * 0.35;
     const isWarning = vent.state === "warning";
     const isErupting = vent.state === "erupting";
-    const glowStrength = isErupting ? 0.78 : isWarning ? warningPulse : vent.state === "cooling" ? 0.4 : pulse;
-    const glow = context.createRadialGradient(vent.x, vent.y, 2, vent.x, vent.y, 95 * vent.scale);
-    glow.addColorStop(0, `rgba(255, 124, 48, ${0.38 * glowStrength})`);
+    const isCooling = vent.state === "cooling";
+    const glowStrength = isErupting ? 0.48 + vent.strength * 0.5
+      : isWarning ? warningPulse : isCooling ? 0.36 : 0.12;
+    const glowColor = isErupting ? "255, 112, 48" : isWarning ? "255, 183, 104"
+      : isCooling ? "185, 114, 75" : "119, 105, 87";
+    const glow = context.createRadialGradient(x, y, 2, x, y, 95 * vent.scale);
+    glow.addColorStop(0, `rgba(${glowColor}, ${0.38 * glowStrength})`);
     glow.addColorStop(1, "rgba(255, 124, 48, 0)");
     context.fillStyle = glow;
-    context.fillRect(vent.x - 100, vent.y - 90, 200, 180);
+    context.fillRect(x - 100, y - 90, 200, 180);
 
-    const scale = vent.scale;
-    polygon([
-      [vent.x - 40 * scale, vent.y + 4 * scale],
-      [vent.x - 34 * scale, vent.y - 9 * scale],
-      [vent.x - 18 * scale, vent.y - 13 * scale],
-      [vent.x - 4 * scale, vent.y - 9 * scale],
-      [vent.x + 13 * scale, vent.y - 14 * scale],
-      [vent.x + 34 * scale, vent.y - 7 * scale],
-      [vent.x + 40 * scale, vent.y + 5 * scale],
-      [vent.x + 21 * scale, vent.y + 11 * scale],
-      [vent.x - 22 * scale, vent.y + 12 * scale],
-    ], "#252827");
-    context.beginPath();
-    context.ellipse(vent.x, vent.y + 1 * scale, 32 * scale, 11 * scale, 0, 0, Math.PI * 2);
-    context.fillStyle = "#141918";
-    context.fill();
-    context.strokeStyle = isErupting ? "#ffb15d" : isWarning ? "#dca06a" : "#5d554b";
-    context.lineWidth = 2 * scale;
-    context.stroke();
-
-    const fissureColor = isErupting ? "#ffe19a" : isWarning ? "#ffad61" : "#a75b37";
-    const fissureAlpha = isErupting ? 0.95 : isWarning ? warningPulse : 0.62 + pulse * 0.22;
-    const fissure = [[vent.x - 29 * scale, vent.y + 3 * scale],
-      [vent.x - 12 * scale, vent.y - 5 * scale], [vent.x + 5 * scale, vent.y + 2 * scale],
-      [vent.x + 20 * scale, vent.y - 5 * scale], [vent.x + 31 * scale, vent.y - 2 * scale]];
-    strokeLine(fissure, fissureColor, 2, fissureAlpha);
-    strokeLine(fissure, "#ff8c49", 9, isErupting ? 0.22 : 0.07);
-    strokeLine([[vent.x - 19 * scale, vent.y + 8 * scale], [vent.x - 11 * scale, vent.y + 3 * scale]],
-      "#79634f", 1, 0.5);
-    strokeLine([[vent.x + 14 * scale, vent.y + 8 * scale], [vent.x + 22 * scale, vent.y + 4 * scale]],
-      "#79634f", 1, 0.5);
-
-    if (isWarning) {
+    if (isWarning || isErupting || isCooling) {
+      const routeColor = isErupting ? "#ff7550" : isWarning ? "#ffcb8c" : "#ae8064";
       context.save();
-      context.globalAlpha = warningPulse;
-      context.setLineDash([4, 5]);
+      context.globalAlpha = isWarning ? warningPulse : isErupting ? 0.64 : 0.35;
+      context.setLineDash(isErupting ? [3, 7] : [6, 7]);
       context.beginPath();
-      context.moveTo(vent.x, vent.y - 6 * scale);
+      context.moveTo(vent.x, vent.y);
       context.lineTo(vent.endX, vent.endY);
-      context.strokeStyle = "#ffbb70";
-      context.lineWidth = 1.5;
+      context.strokeStyle = routeColor;
+      context.lineWidth = isErupting ? 2 : 1.5;
+      context.stroke();
+      context.setLineDash([]);
+      context.restore();
+
+      const zoneRadius = VENT_HAZARD_RADIUS;
+      context.save();
+      context.globalAlpha = isErupting ? 0.13 + vent.strength * 0.09
+        : isWarning ? 0.035 + warningPulse * 0.04 : 0.025;
+      context.beginPath();
+      context.ellipse(x, y, zoneRadius, zoneRadius * 0.62, 0, 0, Math.PI * 2);
+      context.fillStyle = isErupting ? "#ff5539" : isWarning ? "#ffc078" : "#c28360";
+      context.fill();
+      context.globalAlpha = isErupting ? 0.38 + vent.strength * 0.38
+        : isWarning ? 0.35 + warningPulse * 0.35 : 0.18;
+      context.setLineDash([5, 6]);
+      context.beginPath();
+      context.ellipse(x, y, zoneRadius, zoneRadius * 0.62, 0, 0, Math.PI * 2);
+      context.strokeStyle = routeColor;
+      context.lineWidth = isErupting ? 2 : 1.3;
       context.stroke();
       context.setLineDash([]);
       context.restore();
     }
+
+    const scale = vent.scale;
+    polygon([
+      [x - 40 * scale, y + 4 * scale],
+      [x - 34 * scale, y - 9 * scale],
+      [x - 18 * scale, y - 13 * scale],
+      [x - 4 * scale, y - 9 * scale],
+      [x + 13 * scale, y - 14 * scale],
+      [x + 34 * scale, y - 7 * scale],
+      [x + 40 * scale, y + 5 * scale],
+      [x + 21 * scale, y + 11 * scale],
+      [x - 22 * scale, y + 12 * scale],
+    ], "#252827");
+    context.beginPath();
+    context.ellipse(x, y + 1 * scale, 32 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    context.fillStyle = "#141918";
+    context.fill();
+    context.strokeStyle = isErupting ? "#ffb15d" : isWarning ? "#dca06a"
+      : isCooling ? "#98745d" : "#565954";
+    context.lineWidth = 2 * scale;
+    context.stroke();
+
+    const fissureColor = isErupting ? "#ffe19a" : isWarning ? "#ffad61"
+      : isCooling ? "#bd8059" : "#625e56";
+    const fissureAlpha = isErupting ? 0.72 + vent.strength * 0.25
+      : isWarning ? warningPulse : isCooling ? 0.48 : 0.24 + pulse * 0.08;
+    const fissure = [[x - 29 * scale, y + 3 * scale],
+      [x - 12 * scale, y - 5 * scale], [x + 5 * scale, y + 2 * scale],
+      [x + 20 * scale, y - 5 * scale], [x + 31 * scale, y - 2 * scale]];
+    strokeLine(fissure, fissureColor, 2, fissureAlpha);
+    strokeLine(fissure, "#ff8c49", 9, isErupting ? 0.22 * vent.strength : isWarning ? 0.1 : 0.025);
+    strokeLine([[x - 19 * scale, y + 8 * scale], [x - 11 * scale, y + 3 * scale]],
+      "#79634f", 1, 0.5);
+    strokeLine([[x + 14 * scale, y + 8 * scale], [x + 22 * scale, y + 4 * scale]],
+      "#79634f", 1, 0.5);
+
+    context.save();
+    context.font = "bold 7px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillStyle = isErupting ? "#ffd3a2" : isWarning ? "#ffe1b5"
+      : isCooling ? "#c9a58a" : "#8d8b82";
+    const ventLabel = isErupting ? `${vent.id} MOVING`
+      : isWarning ? `${vent.id} WARNING` : isCooling ? `${vent.id} COOLING` : `${vent.id} DORMANT`;
+    context.fillText(ventLabel, x, y - 24 * scale);
+    context.restore();
 
     if (isErupting) {
       const plumeGlow = context.createRadialGradient(
@@ -896,15 +950,15 @@ function drawGeothermalVents(time) {
       }
     } else {
       context.save();
-      context.globalAlpha = isWarning ? 0.16 + warningPulse * 0.08 : 0.09;
+      context.globalAlpha = isWarning ? 0.16 + warningPulse * 0.08 : isCooling ? 0.08 : 0.035;
       context.strokeStyle = "#d7d4cc";
       context.lineWidth = 8 * scale;
       context.beginPath();
-      context.moveTo(vent.x, vent.y - 4);
-      context.bezierCurveTo(vent.x - 18, vent.y - 35, vent.x + 23, vent.y - 55,
-        vent.x + Math.sin(time * 0.0004 + vent.x) * 18, vent.y - 92);
-      context.bezierCurveTo(vent.x + 36, vent.y - 112, vent.x - 21, vent.y - 129,
-        vent.x + Math.sin(time * 0.0003 + vent.x) * 24, vent.y - 154);
+      context.moveTo(x, y - 4);
+      context.bezierCurveTo(x - 18, y - 35, x + 23, y - 55,
+        x + Math.sin(time * 0.0004 + vent.x) * 18, y - 92);
+      context.bezierCurveTo(x + 36, y - 112, x - 21, y - 129,
+        x + Math.sin(time * 0.0003 + vent.x) * 24, y - 154);
       context.stroke();
       context.restore();
     }

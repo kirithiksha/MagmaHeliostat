@@ -457,6 +457,7 @@ h1 span {
 }
 
 .shadow-status[hidden],
+#vent-legend[hidden],
 #shadow-legend[hidden] {
   display: none;
 }
@@ -693,6 +694,10 @@ h1 span {
 
 .collector-track-line {
   border-top: 2px dotted #8bcac2;
+}
+
+.vent-route-line {
+  border-top: 2px dashed #ff8557;
 }
 
 .shadow-trail-line {
