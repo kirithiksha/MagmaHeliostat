@@ -29,6 +29,16 @@ const mirrors = [
   { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, collector: 0, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
   { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, collector: 2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
 ];
+const VENT_CYCLE_MS = 30_000;
+const VENT_WARNING_MS = 1_800;
+const VENT_ERUPTION_MS = 3_200;
+const VENT_COOLDOWN_MS = 900;
+const basaltVents = [
+  { id: "V1", x: 262, y: 484, scale: 0.85, startDelay: 3_000, endX: 348, endY: 506, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 262, plumeY: 484 },
+  { id: "V2", x: 1030, y: 474, scale: 0.72, startDelay: 10_000, endX: 930, endY: 506, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 1030, plumeY: 474 },
+  { id: "V3", x: 365, y: 589, scale: 0.52, startDelay: 17_000, endX: 292, endY: 573, direction: -1, state: "dormant", progress: 0, strength: 0, plumeX: 365, plumeY: 589 },
+  { id: "V4", x: 930, y: 580, scale: 0.55, startDelay: 24_000, endX: 838, endY: 433, direction: 1, state: "dormant", progress: 0, strength: 0, plumeX: 930, plumeY: 580 },
+];
 const solarCollectors = [
   { id: "C1", x: 642, y: 360, phase: 0, scale: 0.82, receiving: false },
   { id: "C2", x: 642, y: 360, phase: (Math.PI * 2) / 3, scale: 0.82, receiving: false },
@@ -43,6 +53,7 @@ const objectiveProgressFill = document.getElementById("objective-progress-fill")
 const objectiveStatus = document.getElementById("objective-status");
 const missionPanel = document.querySelector(".mission-panel");
 const completionBanner = document.getElementById("completion-banner");
+const ventStatus = document.getElementById("vent-status");
 let selectedMirror = controllableMirrors[0];
 let hoveredMirror = null;
 let dragState = null;
@@ -55,7 +66,8 @@ let lossNoticeUntil = 0;
 if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(objectiveClock instanceof HTMLElement) || !(objectiveProgress instanceof HTMLElement)
   || !(objectiveProgressFill instanceof HTMLElement) || !(objectiveStatus instanceof HTMLElement)
-  || !(missionPanel instanceof HTMLElement) || !(completionBanner instanceof HTMLElement)) {
+  || !(missionPanel instanceof HTMLElement) || !(completionBanner instanceof HTMLElement)
+  || !(ventStatus instanceof HTMLElement)) {
   throw new Error("Required heliostat gameplay interface elements were not found.");
 }
 
@@ -102,6 +114,86 @@ function updateSolarCollectors(time) {
   }
 }
 
+function updateVentHazards(time) {
+  for (const vent of basaltVents) {
+    const elapsed = time - vent.startDelay;
+    if (elapsed < 0) {
+      vent.state = "dormant";
+      vent.progress = 0;
+      vent.strength = 0;
+      vent.plumeX = vent.x;
+      vent.plumeY = vent.y;
+      continue;
+    }
+
+    const cycleTime = elapsed % VENT_CYCLE_MS;
+    if (cycleTime < VENT_WARNING_MS) {
+      vent.state = "warning";
+      vent.progress = cycleTime / VENT_WARNING_MS;
+      vent.strength = 0;
+      vent.plumeX = vent.x;
+      vent.plumeY = vent.y;
+    } else if (cycleTime < VENT_WARNING_MS + VENT_ERUPTION_MS) {
+      vent.state = "erupting";
+      vent.progress = (cycleTime - VENT_WARNING_MS) / VENT_ERUPTION_MS;
+      const easedProgress = vent.progress * vent.progress * (3 - 2 * vent.progress);
+      vent.strength = Math.sin(Math.PI * vent.progress);
+      vent.plumeX = vent.x + (vent.endX - vent.x) * easedProgress;
+      vent.plumeY = vent.y + (vent.endY - vent.y) * easedProgress;
+    } else if (cycleTime < VENT_WARNING_MS + VENT_ERUPTION_MS + VENT_COOLDOWN_MS) {
+      vent.state = "cooling";
+      vent.progress = 1;
+      vent.strength = 0;
+      vent.plumeX = vent.endX;
+      vent.plumeY = vent.endY;
+    } else {
+      vent.state = "dormant";
+      vent.progress = 0;
+      vent.strength = 0;
+      vent.plumeX = vent.x;
+      vent.plumeY = vent.y;
+    }
+  }
+
+  for (const mirror of mirrors) {
+    const point = mirrorCenter(mirror);
+    let strongestDisturbance = 0;
+    let deflectionDirection = 0;
+    for (const vent of basaltVents) {
+      if (vent.state !== "erupting") {
+        continue;
+      }
+      const distance = Math.hypot(point.x - vent.plumeX, point.y - vent.plumeY);
+      const proximity = clamp(1 - distance / 64, 0, 1);
+      const disturbance = proximity * proximity * vent.strength;
+      if (disturbance > strongestDisturbance) {
+        strongestDisturbance = disturbance;
+        deflectionDirection = vent.direction;
+      }
+    }
+    mirror.ventSeverity = strongestDisturbance;
+    mirror.ventDeflection = deflectionDirection * strongestDisturbance * 0.075;
+  }
+
+  const activeVent = basaltVents.find((vent) => vent.state === "erupting");
+  const warningVent = basaltVents.find((vent) => vent.state === "warning");
+  const coolingVent = basaltVents.find((vent) => vent.state === "cooling");
+  const state = activeVent ? "erupting" : warningVent ? "warning" : coolingVent ? "cooling" : "quiet";
+  const statusText = activeVent
+    ? `${activeVent.id} · ERUPTION / MIRRORS BUFFETED`
+    : warningVent
+      ? `${warningVent.id} · PRESSURE RISING`
+      : coolingVent
+        ? `${coolingVent.id} · CRUST COOLING`
+        : "NO PRESSURE BUILD-UP";
+  for (const status of ["quiet", "warning", "erupting", "cooling"]) {
+    ventStatus.classList.toggle(`is-${status}`, state === status);
+  }
+  if (ventStatus.textContent !== statusText) {
+    ventStatus.textContent = statusText;
+  }
+}
+
 function requiredMirrorAngle(mirror, target) {
   const point = mirrorCenter(mirror);
   const incomingX = point.x - SUN_POSITION.x;
@@ -116,7 +208,7 @@ function requiredMirrorAngle(mirror, target) {
 }
 
 function mirrorSurfaceAngle(mirror) {
-  return mirror.baseAngle + mirror.visualElevation + mirror.visualAzimuth * 0.55;
+  return mirror.baseAngle + mirror.visualElevation + mirror.visualAzimuth * 0.55 + mirror.ventDeflection;
 }
 
 function reflectedBeamFor(mirror) {
@@ -147,9 +239,10 @@ function reflectedBeamFor(mirror) {
     ? Math.hypot(collector.x - closestPoint.x, collector.y - closestPoint.y)
     : Infinity;
   const captureRadius = 58 * collector.scale;
-  const intensity = distanceAlong > 0
+  const geometricIntensity = distanceAlong > 0
     ? clamp(1 - (missDistance / captureRadius) ** 2, 0, 1)
     : 0;
+  const intensity = geometricIntensity * (1 - mirror.ventSeverity * 0.18);
   const rayLength = distanceAlong > 0
     ? clamp(distanceAlong + 18, 90, 420)
     : 340;
@@ -427,37 +520,93 @@ function drawTubeWalls() {
 }
 
 function drawGeothermalVents(time) {
-  const pulse = 0.74 + Math.sin(time * 0.0014) * 0.13;
-  const vents = [
-    { x: 262, y: 484, scale: 0.85 },
-    { x: 1030, y: 474, scale: 0.72 },
-    { x: 365, y: 589, scale: 0.52 },
-    { x: 930, y: 580, scale: 0.55 },
-  ];
-
-  for (const vent of vents) {
+  for (const vent of basaltVents) {
+    const pulse = 0.55 + Math.sin(time * 0.0014 + vent.x) * 0.12;
+    const warningPulse = 0.45 + Math.sin(time * 0.009) * 0.35;
+    const isWarning = vent.state === "warning";
+    const isErupting = vent.state === "erupting";
+    const glowStrength = isErupting ? 0.78 : isWarning ? warningPulse : vent.state === "cooling" ? 0.4 : pulse;
     const glow = context.createRadialGradient(vent.x, vent.y, 2, vent.x, vent.y, 95 * vent.scale);
-    glow.addColorStop(0, `rgba(255, 124, 48, ${0.28 * pulse})`);
+    glow.addColorStop(0, `rgba(255, 124, 48, ${0.38 * glowStrength})`);
     glow.addColorStop(1, "rgba(255, 124, 48, 0)");
     context.fillStyle = glow;
     context.fillRect(vent.x - 100, vent.y - 90, 200, 180);
-    strokeLine([[vent.x - 32 * vent.scale, vent.y + 3], [vent.x - 12 * vent.scale, vent.y - 5],
-      [vent.x + 8 * vent.scale, vent.y + 1], [vent.x + 31 * vent.scale, vent.y - 6]],
-    "#ff8c49", 2, pulse);
-    strokeLine([[vent.x - 32 * vent.scale, vent.y + 3], [vent.x - 12 * vent.scale, vent.y - 5],
-      [vent.x + 8 * vent.scale, vent.y + 1], [vent.x + 31 * vent.scale, vent.y - 6]],
-    "#ff8c49", 9, 0.09);
 
-    context.save();
-    context.globalAlpha = 0.11;
-    context.strokeStyle = "#d7d4cc";
-    context.lineWidth = 8 * vent.scale;
+    const scale = vent.scale;
+    polygon([
+      [vent.x - 40 * scale, vent.y + 4 * scale],
+      [vent.x - 34 * scale, vent.y - 9 * scale],
+      [vent.x - 18 * scale, vent.y - 13 * scale],
+      [vent.x - 4 * scale, vent.y - 9 * scale],
+      [vent.x + 13 * scale, vent.y - 14 * scale],
+      [vent.x + 34 * scale, vent.y - 7 * scale],
+      [vent.x + 40 * scale, vent.y + 5 * scale],
+      [vent.x + 21 * scale, vent.y + 11 * scale],
+      [vent.x - 22 * scale, vent.y + 12 * scale],
+    ], "#252827");
     context.beginPath();
-    context.moveTo(vent.x, vent.y - 4);
-    context.bezierCurveTo(vent.x - 18, vent.y - 35, vent.x + 23, vent.y - 55, vent.x + Math.sin(time * 0.0004 + vent.x) * 18, vent.y - 92);
-    context.bezierCurveTo(vent.x + 36, vent.y - 112, vent.x - 21, vent.y - 129, vent.x + Math.sin(time * 0.0003 + vent.x) * 24, vent.y - 154);
+    context.ellipse(vent.x, vent.y + 1 * scale, 32 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    context.fillStyle = "#141918";
+    context.fill();
+    context.strokeStyle = isErupting ? "#ffb15d" : isWarning ? "#dca06a" : "#5d554b";
+    context.lineWidth = 2 * scale;
     context.stroke();
-    context.restore();
+
+    const fissureColor = isErupting ? "#ffe19a" : isWarning ? "#ffad61" : "#a75b37";
+    const fissureAlpha = isErupting ? 0.95 : isWarning ? warningPulse : 0.62 + pulse * 0.22;
+    const fissure = [[vent.x - 29 * scale, vent.y + 3 * scale],
+      [vent.x - 12 * scale, vent.y - 5 * scale], [vent.x + 5 * scale, vent.y + 2 * scale],
+      [vent.x + 20 * scale, vent.y - 5 * scale], [vent.x + 31 * scale, vent.y - 2 * scale]];
+    strokeLine(fissure, fissureColor, 2, fissureAlpha);
+    strokeLine(fissure, "#ff8c49", 9, isErupting ? 0.22 : 0.07);
+    strokeLine([[vent.x - 19 * scale, vent.y + 8 * scale], [vent.x - 11 * scale, vent.y + 3 * scale]],
+      "#79634f", 1, 0.5);
+    strokeLine([[vent.x + 14 * scale, vent.y + 8 * scale], [vent.x + 22 * scale, vent.y + 4 * scale]],
+      "#79634f", 1, 0.5);
+
+    if (isWarning) {
+      context.save();
+      context.globalAlpha = warningPulse;
+      context.setLineDash([4, 5]);
+      context.beginPath();
+      context.moveTo(vent.x, vent.y - 6 * scale);
+      context.lineTo(vent.endX, vent.endY);
+      context.strokeStyle = "#ffbb70";
+      context.lineWidth = 1.5;
+      context.stroke();
+      context.setLineDash([]);
+      context.restore();
+    }
+
+    if (isErupting) {
+      for (let index = 0; index < 5; index += 1) {
+        const drift = Math.sin(time * 0.004 + index * 1.7 + vent.x) * 7;
+        const cloudX = vent.plumeX + drift;
+        const cloudY = vent.plumeY - index * 11 * scale;
+        const radius = (17 + index * 5) * scale;
+        const cloud = context.createRadialGradient(cloudX, cloudY, 1, cloudX, cloudY, radius);
+        cloud.addColorStop(0, `rgba(238, 206, 166, ${0.38 * vent.strength})`);
+        cloud.addColorStop(0.58, `rgba(127, 137, 134, ${0.24 * vent.strength})`);
+        cloud.addColorStop(1, "rgba(83, 92, 91, 0)");
+        context.fillStyle = cloud;
+        context.beginPath();
+        context.ellipse(cloudX, cloudY, radius, radius * 0.7, drift * 0.01, 0, Math.PI * 2);
+        context.fill();
+      }
+    } else {
+      context.save();
+      context.globalAlpha = isWarning ? 0.16 + warningPulse * 0.08 : 0.09;
+      context.strokeStyle = "#d7d4cc";
+      context.lineWidth = 8 * scale;
+      context.beginPath();
+      context.moveTo(vent.x, vent.y - 4);
+      context.bezierCurveTo(vent.x - 18, vent.y - 35, vent.x + 23, vent.y - 55,
+        vent.x + Math.sin(time * 0.0004 + vent.x) * 18, vent.y - 92);
+      context.bezierCurveTo(vent.x + 36, vent.y - 112, vent.x - 21, vent.y - 129,
+        vent.x + Math.sin(time * 0.0003 + vent.x) * 24, vent.y - 154);
+      context.stroke();
+      context.restore();
+    }
   }
 }
 
@@ -825,6 +974,7 @@ function easeMirrorAlignment() {
 
 function drawLandscape(time, clockTime = time) {
   updateSolarCollectors(time);
+  updateVentHazards(time);
   easeMirrorAlignment();
   updateCollectorReception();
   updateObjective(clockTime);

@@ -360,6 +360,42 @@ h1 span {
   letter-spacing: 0.07em;
 }
 
+.vent-status {
+  display: flex;
+  min-height: 21px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 5px 7px;
+  border-left: 2px solid #69736e;
+  background: rgba(255, 255, 255, 0.035);
+  color: #aab2ad;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.045em;
+}
+
+.vent-status::before {
+  margin-right: 7px;
+  color: #89938d;
+  content: "VENTS";
+}
+
+.vent-status.is-warning {
+  border-left-color: #e4aa6d;
+  color: #ffd09b;
+}
+
+.vent-status.is-erupting {
+  border-left-color: #ff7449;
+  background: rgba(133, 52, 34, 0.2);
+  color: #ffb183;
+}
+
+.vent-status.is-cooling {
+  border-left-color: #aa7753;
+  color: #d4aa85;
+}
+
 .completion-banner {
   position: absolute;
   z-index: 3;
