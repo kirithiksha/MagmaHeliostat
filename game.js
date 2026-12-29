@@ -1342,10 +1342,11 @@ function drawGeothermalVents(time) {
       context.fill();
 
       for (let index = 0; index < 5; index += 1) {
-        const drift = Math.sin(time * 0.004 + index * 1.7 + vent.x) * 7;
+        const drift = Math.sin(time * 0.004 + index * 1.7 + vent.x) * 10;
         const cloudX = vent.plumeX + drift;
-        const cloudY = vent.plumeY - index * 22 * scale;
-        const radius = (22 + index * 7) * scale;
+        const rise = (time * 0.026 + index * 27) % 70;
+        const cloudY = vent.plumeY - rise * scale;
+        const radius = (18 + index * 6) * scale;
         const cloud = context.createRadialGradient(cloudX, cloudY, 1, cloudX, cloudY, radius);
         cloud.addColorStop(0, `rgba(238, 206, 166, ${0.68 * vent.strength})`);
         cloud.addColorStop(0.58, `rgba(127, 137, 134, ${0.46 * vent.strength})`);
@@ -1356,14 +1357,40 @@ function drawGeothermalVents(time) {
         context.fill();
       }
 
-      for (let index = 0; index < 3; index += 1) {
-        const sparkX = vent.plumeX + Math.sin(time * 0.008 + index * 2.4) * 19 * scale;
-        const sparkY = vent.plumeY - (9 + index * 8) * scale;
+      context.save();
+      context.globalCompositeOperation = "lighter";
+      for (let index = 0; index < 6; index += 1) {
+        const sparkProgress = (time * 0.0016 + index * 0.19) % 1;
+        const sparkX = vent.plumeX + Math.sin(time * 0.006 + index * 2.4) * 25 * scale;
+        const sparkY = vent.plumeY - (8 + sparkProgress * 58) * scale;
+        context.globalAlpha = vent.strength * (1 - sparkProgress) * 0.85;
+        context.strokeStyle = "#ffda85";
+        context.lineWidth = 1.4 * scale;
         context.beginPath();
-        context.arc(sparkX, sparkY, 1.5 * scale, 0, Math.PI * 2);
+        context.moveTo(sparkX, sparkY + 6 * scale);
+        context.lineTo(sparkX + Math.sin(time * 0.01 + index) * 2 * scale, sparkY - 2 * scale);
+        context.stroke();
+        context.beginPath();
+        context.arc(sparkX, sparkY, 1.7 * scale, 0, Math.PI * 2);
         context.fillStyle = `rgba(255, 218, 133, ${0.75 * vent.strength})`;
         context.fill();
       }
+      context.restore();
+
+      const ringPhase = (time * 0.0012 + vent.progress) % 1;
+      context.save();
+      context.globalAlpha = vent.strength * (1 - ringPhase) * 0.45;
+      context.beginPath();
+      context.ellipse(
+        x, y + 2 * scale,
+        (18 + ringPhase * 34) * scale,
+        (7 + ringPhase * 13) * scale,
+        0, 0, Math.PI * 2,
+      );
+      context.strokeStyle = "#ffd08b";
+      context.lineWidth = 1.5 * scale;
+      context.stroke();
+      context.restore();
     } else {
       context.save();
       context.globalAlpha = isWarning ? 0.16 + warningPulse * 0.08 : isCooling ? 0.08 : 0.035;
@@ -1439,6 +1466,60 @@ function drawTubeFloor(time) {
   glow.addColorStop(1, "rgba(255, 111, 48, 0)");
   context.fillStyle = glow;
   context.fillRect(240, 390, 800, 330);
+}
+
+function drawVolcanicAtmosphere(time) {
+  const training = currentLevelConfig().environment.palette === "training";
+  const emberColor = training ? "#a8d7ca" : "#ffad69";
+  const glowColor = training ? "rgba(133, 204, 189, 0.12)" : "rgba(255, 106, 49, 0.14)";
+
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  for (let index = 0; index < 18; index += 1) {
+    const side = index % 2 === 0;
+    const seed = (index * 67) % 247;
+    const rise = (time * 0.022 + index * 47) % 248;
+    const x = side
+      ? 34 + seed + Math.sin(time * 0.0012 + index) * 7
+      : WIDTH - 34 - seed + Math.sin(time * 0.0012 + index) * 7;
+    const y = 686 - rise;
+    const pulse = 0.2 + (Math.sin(time * 0.002 + index * 1.9) + 1) * 0.16;
+    const radius = 0.8 + (index % 3) * 0.45;
+
+    context.globalAlpha = pulse;
+    context.shadowColor = glowColor;
+    context.shadowBlur = 7;
+    context.fillStyle = emberColor;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+    if (index % 3 === 0) {
+      context.globalAlpha = pulse * 0.55;
+      context.beginPath();
+      context.moveTo(x, y + 5);
+      context.lineTo(x + Math.sin(time * 0.003 + index) * 2, y - 3);
+      context.strokeStyle = emberColor;
+      context.lineWidth = 1;
+      context.stroke();
+    }
+  }
+  context.restore();
+
+  context.save();
+  context.globalAlpha = 0.16;
+  context.strokeStyle = training ? "#9dc8b7" : "#ffc17f";
+  context.lineWidth = 1;
+  for (let index = 0; index < 4; index += 1) {
+    const y = 456 + index * 42 + Math.sin(time * 0.001 + index) * 3;
+    const drift = Math.sin(time * 0.0017 + index * 2) * 9;
+    context.beginPath();
+    context.moveTo(24, y);
+    context.bezierCurveTo(120 + drift, y - 8, 205 - drift, y + 8, 316, y - 2);
+    context.moveTo(WIDTH - 24, y);
+    context.bezierCurveTo(WIDTH - 120 - drift, y - 8, WIDTH - 205 + drift, y + 8, WIDTH - 316, y - 2);
+    context.stroke();
+  }
+  context.restore();
 }
 
 function drawBasaltOutcrops() {
@@ -1708,6 +1789,30 @@ function drawSolarCollectors(time) {
     polygon([[-8, 1], [0, -5], [8, 1], [0, 7]],
       `rgba(255, 239, 181, ${0.22 + illumination * 0.78})`);
     strokeLine([[-8, 1], [0, -5], [8, 1]], "#fff0bd", 1, 0.35 + illumination * 0.65);
+
+    if (illumination >= MIN_ILLUMINATION_PERCENT / 100) {
+      const ringPulse = 0.72 + Math.sin(time * 0.006 + collector.phase) * 0.16;
+      context.save();
+      context.globalAlpha = ringPulse;
+      context.shadowColor = "#ffe4a0";
+      context.shadowBlur = 9;
+      context.strokeStyle = "#fff0bd";
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.arc(0, 2, 19 + Math.sin(time * 0.004 + collector.phase) * 1.5, 0, Math.PI * 2);
+      context.stroke();
+      context.shadowBlur = 0;
+      for (let tick = 0; tick < 4; tick += 1) {
+        const angle = (tick * Math.PI) / 2 + time * 0.00025;
+        const inner = 22;
+        const outer = 26;
+        strokeLine([
+          [Math.cos(angle) * inner, 2 + Math.sin(angle) * inner],
+          [Math.cos(angle) * outer, 2 + Math.sin(angle) * outer],
+        ], "#ffe8b2", 1, 0.72);
+      }
+      context.restore();
+    }
     context.restore();
   }
 
@@ -1725,8 +1830,11 @@ function drawSolarCollectors(time) {
   }
 }
 
-function drawDirectionalBeam(from, to, color, glowColor, alpha, width, arrowSize, dashed) {
+function drawDirectionalBeam(from, to, color, glowColor, alpha, width, arrowSize, dashed, time = 0, phase = 0, flow = false) {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const directionX = (to.x - from.x) / length;
+  const directionY = (to.y - from.y) / length;
   context.save();
   context.lineCap = "round";
   context.globalAlpha = alpha * 0.2;
@@ -1760,10 +1868,34 @@ function drawDirectionalBeam(from, to, color, glowColor, alpha, width, arrowSize
   context.closePath();
   context.fillStyle = color;
   context.fill();
+
+  if (flow) {
+    const flowTime = reducedMotion.matches ? 0 : time * 0.00062;
+    context.globalCompositeOperation = "lighter";
+    for (let index = 0; index < 3; index += 1) {
+      const progress = (flowTime + phase + index / 3) % 1;
+      const x = from.x + (to.x - from.x) * progress;
+      const y = from.y + (to.y - from.y) * progress;
+      const tail = Math.min(7, length * 0.04);
+      context.globalAlpha = alpha * (0.68 + Math.sin(progress * Math.PI) * 0.25);
+      context.shadowColor = glowColor;
+      context.shadowBlur = 9;
+      context.strokeStyle = color;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(x - directionX * tail, y - directionY * tail);
+      context.lineTo(x + directionX * 1.5, y + directionY * 1.5);
+      context.stroke();
+      context.beginPath();
+      context.arc(x, y, 1.7, 0, Math.PI * 2);
+      context.fillStyle = "#fff8d9";
+      context.fill();
+    }
+  }
   context.restore();
 }
 
-function drawLightPaths() {
+function drawLightPaths(time) {
   for (const mirror of mirrors) {
     if (!mirror.active) {
       continue;
@@ -1778,11 +1910,13 @@ function drawLightPaths() {
       SUN_POSITION, beam.point,
       "#ffe9b2", "#ffd783",
       focused ? 0.92 : 0.28, focused ? 1.8 : 1, focused ? 7 : 4, true,
+      time, mirror.phase * 0.11, focused,
     );
     drawDirectionalBeam(
       beam.point, beam.end,
       "#9af4ff", "#51cfe4",
       focused ? 0.98 : 0.36, focused ? 2.5 : 1.2, focused ? 9 : 5, false,
+      time, mirror.phase * 0.11, focused,
     );
     if (beam.shadowCoverage >= 0.18) {
       drawDirectionalBeam(
@@ -1791,6 +1925,40 @@ function drawLightPaths() {
         focused ? 0.88 : 0.42, focused ? 2 : 1.2, focused ? 7 : 4, true,
       );
     }
+  }
+}
+
+function drawMirrorReflections(time) {
+  for (const mirror of new Set([selectedMirror, hoveredMirror])) {
+    if (!mirror || !mirror.active || !mirror.beam) {
+      continue;
+    }
+
+    const pulse = 0.7 + Math.sin(time * 0.008 + mirror.phase) * 0.2;
+    const radius = mirror === selectedMirror ? 10 : 7;
+    const glow = context.createRadialGradient(
+      mirror.beam.point.x, mirror.beam.point.y, 0,
+      mirror.beam.point.x, mirror.beam.point.y, radius * 2,
+    );
+    glow.addColorStop(0, `rgba(226, 255, 255, ${0.72 * pulse})`);
+    glow.addColorStop(0.35, `rgba(106, 235, 255, ${0.34 * pulse})`);
+    glow.addColorStop(1, "rgba(98, 215, 255, 0)");
+    context.save();
+    context.globalCompositeOperation = "lighter";
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(mirror.beam.point.x, mirror.beam.point.y, radius * 2, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = `rgba(218, 255, 255, ${0.8 * pulse})`;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(mirror.beam.point.x, mirror.beam.point.y, radius * (0.48 + pulse * 0.12), 0, Math.PI * 2);
+    context.stroke();
+    context.fillStyle = "#fff8e4";
+    context.beginPath();
+    context.arc(mirror.beam.point.x, mirror.beam.point.y, 1.8, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
   }
 }
 
@@ -1825,6 +1993,22 @@ function drawShadowHazard(time) {
       context.fillStyle = `rgba(224, 202, 255, ${0.5 * pulse})`;
       context.fill();
     }
+    context.globalCompositeOperation = "lighter";
+    for (let index = 0; index < 3; index += 1) {
+      const progress = reducedMotion.matches ? 0.5 : (time * 0.00072 + index / 3) % 1;
+      const pathIndex = Math.min(
+        trailingShadow.path.length - 1,
+        Math.floor(progress * (trailingShadow.path.length - 1)),
+      );
+      const point = trailingShadow.path[pathIndex];
+      context.globalAlpha = 0.74 * pulse;
+      context.shadowColor = "#d9b8ff";
+      context.shadowBlur = 10;
+      context.fillStyle = "#f4eaff";
+      context.beginPath();
+      context.arc(point.x, point.y, 2.4, 0, Math.PI * 2);
+      context.fill();
+    }
     context.restore();
   }
 
@@ -1845,6 +2029,18 @@ function drawShadowHazard(time) {
   context.fill();
 
   context.save();
+  const echoPhase = reducedMotion.matches ? 0.3 : (time % 1300) / 1300;
+  context.globalAlpha = (1 - echoPhase) * 0.28;
+  context.beginPath();
+  context.ellipse(
+    trailingShadow.x, trailingShadow.y,
+    shadowRadius * (0.62 + echoPhase * 0.62),
+    shadowRadius * (0.4 + echoPhase * 0.4),
+    0, 0, Math.PI * 2,
+  );
+  context.strokeStyle = "#d3b4ff";
+  context.lineWidth = 1.5;
+  context.stroke();
   context.globalAlpha = 0.68 * pulse;
   context.setLineDash([4, 5]);
   context.beginPath();
@@ -1890,15 +2086,17 @@ function drawLandscape(time, clockTime = time, simulate = false) {
   drawTubeWalls();
   drawTubeFloor(time);
   drawBasaltOutcrops();
+  drawVolcanicAtmosphere(time);
   drawCollectorTrack();
   drawGeothermalVents(time);
-  drawLightPaths();
+  drawLightPaths(time);
   drawShadowHazard(time);
   drawReceiver(time);
   drawSolarCollectors(time);
   for (const mirror of mirrors) {
     drawCollector(mirror, time);
   }
+  drawMirrorReflections(time);
 
   const vignette = context.createRadialGradient(650, 365, 180, 650, 365, 790);
   vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
