@@ -15,6 +15,8 @@ if (!context) {
 const WIDTH = 1280;
 const HEIGHT = 720;
 const SUN_POSITION = { x: 642, y: 220 };
+const MIN_ILLUMINATION_PERCENT = 80;
+const OBJECTIVE_DURATION_MS = 60_000;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const mirrors = [
   { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, collector: 1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
@@ -35,13 +37,26 @@ const solarCollectors = [
 const controllableMirrors = mirrors.filter((mirror) => mirror.active);
 const aimReadout = document.getElementById("aim-readout");
 const liveStatus = document.getElementById("mirror-live-status");
+const objectiveClock = document.getElementById("objective-clock");
+const objectiveProgress = document.getElementById("objective-progress");
+const objectiveProgressFill = document.getElementById("objective-progress-fill");
+const objectiveStatus = document.getElementById("objective-status");
+const missionPanel = document.querySelector(".mission-panel");
+const completionBanner = document.getElementById("completion-banner");
 let selectedMirror = controllableMirrors[0];
 let hoveredMirror = null;
 let dragState = null;
 let frameQueued = false;
+let objectiveElapsedMs = 0;
+let previousObjectiveFrameTime = null;
+let objectiveComplete = false;
+let lossNoticeUntil = 0;
 
-if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)) {
-  throw new Error("Required heliostat interaction status elements were not found.");
+if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
+  || !(objectiveClock instanceof HTMLElement) || !(objectiveProgress instanceof HTMLElement)
+  || !(objectiveProgressFill instanceof HTMLElement) || !(objectiveStatus instanceof HTMLElement)
+  || !(missionPanel instanceof HTMLElement) || !(completionBanner instanceof HTMLElement)) {
+  throw new Error("Required heliostat gameplay interface elements were not found.");
 }
 
 const collectorReadouts = new Map();
@@ -78,14 +93,6 @@ function mirrorCenter(mirror) {
   return { x: mirror.x, y: mirror.y - 65 * mirror.scale };
 }
 
-function targetForMirror(mirror) {
-  const collector = solarCollectors[mirror.collector];
-  return {
-    x: collector.x + Math.sin(mirror.visualAzimuth) * 220,
-    y: collector.y - mirror.visualElevation * 110,
-  };
-}
-
 function updateSolarCollectors(time) {
   for (const collector of solarCollectors) {
     const angle = time * 0.00022 + collector.phase;
@@ -93,6 +100,71 @@ function updateSolarCollectors(time) {
     collector.y = 360 + Math.sin(angle) * 31;
     collector.scale = 0.68 + ((Math.sin(angle) + 1) / 2) * 0.28;
   }
+}
+
+function requiredMirrorAngle(mirror, target) {
+  const point = mirrorCenter(mirror);
+  const incomingX = point.x - SUN_POSITION.x;
+  const incomingY = point.y - SUN_POSITION.y;
+  const incomingLength = Math.hypot(incomingX, incomingY);
+  const outgoingX = target.x - point.x;
+  const outgoingY = target.y - point.y;
+  const outgoingLength = Math.hypot(outgoingX, outgoingY);
+  const normalX = incomingX / incomingLength - outgoingX / outgoingLength;
+  const normalY = incomingY / incomingLength - outgoingY / outgoingLength;
+  return Math.atan2(normalY, normalX) - Math.PI / 2;
+}
+
+function mirrorSurfaceAngle(mirror) {
+  return mirror.baseAngle + mirror.visualElevation + mirror.visualAzimuth * 0.55;
+}
+
+function reflectedBeamFor(mirror) {
+  const point = mirrorCenter(mirror);
+  const angle = mirrorSurfaceAngle(mirror);
+  const normalX = -Math.sin(angle);
+  const normalY = Math.cos(angle);
+  const incomingX = point.x - SUN_POSITION.x;
+  const incomingY = point.y - SUN_POSITION.y;
+  const incomingLength = Math.hypot(incomingX, incomingY);
+  const incidentX = incomingX / incomingLength;
+  const incidentY = incomingY / incomingLength;
+  const incidence = incidentX * normalX + incidentY * normalY;
+  const reflectedX = incidentX - 2 * incidence * normalX;
+  const reflectedY = incidentY - 2 * incidence * normalY;
+  const reflectedLength = Math.hypot(reflectedX, reflectedY);
+  const direction = { x: reflectedX / reflectedLength, y: reflectedY / reflectedLength };
+  const collector = solarCollectors[mirror.collector];
+  const toCollectorX = collector.x - point.x;
+  const toCollectorY = collector.y - point.y;
+  const distanceAlong = toCollectorX * direction.x + toCollectorY * direction.y;
+  const closestDistance = Math.max(0, distanceAlong);
+  const closestPoint = {
+    x: point.x + direction.x * closestDistance,
+    y: point.y + direction.y * closestDistance,
+  };
+  const missDistance = distanceAlong > 0
+    ? Math.hypot(collector.x - closestPoint.x, collector.y - closestPoint.y)
+    : Infinity;
+  const captureRadius = 58 * collector.scale;
+  const intensity = distanceAlong > 0
+    ? clamp(1 - (missDistance / captureRadius) ** 2, 0, 1)
+    : 0;
+  const rayLength = distanceAlong > 0
+    ? clamp(distanceAlong + 18, 90, 420)
+    : 340;
+
+  return {
+    point,
+    direction,
+    closestPoint,
+    end: {
+      x: point.x + direction.x * rayLength,
+      y: point.y + direction.y * rayLength,
+    },
+    distanceAlong,
+    intensity,
+  };
 }
 
 function updateCollectorReception() {
@@ -104,17 +176,16 @@ function updateCollectorReception() {
   }
 
   for (const mirror of mirrors) {
+    mirror.beam = null;
     if (!mirror.active) {
       continue;
     }
+
     const collector = solarCollectors[mirror.collector];
-    const target = targetForMirror(mirror);
-    const point = mirrorCenter(mirror);
-    collector.rotation = Math.atan2(collector.y - point.y, collector.x - point.x) + Math.PI / 2;
-    const missDistance = Math.hypot(target.x - collector.x, target.y - collector.y);
-    const captureRadius = 58 * collector.scale;
-    const contribution = clamp(1 - (missDistance / captureRadius) ** 2, 0, 1);
-    collector.power += contribution;
+    const beam = reflectedBeamFor(mirror);
+    mirror.beam = beam;
+    collector.rotation = Math.atan2(collector.y - beam.point.y, collector.x - beam.point.x) + Math.PI / 2;
+    collector.power += beam.intensity;
     collector.mirrorCount += 1;
   }
 
@@ -137,18 +208,67 @@ function updateCollectorReception() {
   }
 }
 
-function requiredMirrorAngle(mirror, target) {
-  const point = mirrorCenter(mirror);
-  const incomingX = point.x - SUN_POSITION.x;
-  const incomingY = point.y - SUN_POSITION.y;
-  const incomingLength = Math.hypot(incomingX, incomingY);
-  const outgoingX = target.x - point.x;
-  const outgoingY = target.y - point.y;
-  const outgoingLength = Math.hypot(outgoingX, outgoingY);
-  const normalX = incomingX / incomingLength - outgoingX / outgoingLength;
-  const normalY = incomingY / incomingLength - outgoingY / outgoingLength;
-  return Math.atan2(normalY, normalX) - Math.PI / 2;
+function initializeMirrorAlignment() {
+  updateSolarCollectors(0);
+  for (const mirror of mirrors) {
+    mirror.baseAngle = requiredMirrorAngle(mirror, solarCollectors[mirror.collector]);
+  }
 }
+
+function formatObjectiveTime(timeMs) {
+  const totalSeconds = Math.floor(timeMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function updateObjective(time) {
+  if (objectiveComplete) {
+    return;
+  }
+
+  const allCollectorsLit = solarCollectors.every(
+    (collector) => collector.illumination >= MIN_ILLUMINATION_PERCENT,
+  );
+  if (!allCollectorsLit || document.hidden) {
+    if (objectiveElapsedMs > 0) {
+      lossNoticeUntil = time + 1800;
+    }
+    objectiveElapsedMs = 0;
+    previousObjectiveFrameTime = null;
+    missionPanel.classList.remove("is-holding");
+    objectiveStatus.textContent = time < lossNoticeUntil
+      ? "LIGHT LOST · TIMER RESET"
+      : "ALIGN ALL 3 COLLECTORS";
+  } else {
+    if (previousObjectiveFrameTime === null) {
+      previousObjectiveFrameTime = time;
+    } else {
+      const frameDelta = Math.max(0, Math.min(time - previousObjectiveFrameTime, 100));
+      objectiveElapsedMs = Math.min(OBJECTIVE_DURATION_MS, objectiveElapsedMs + frameDelta);
+      previousObjectiveFrameTime = time;
+    }
+    missionPanel.classList.add("is-holding");
+    objectiveStatus.textContent = objectiveElapsedMs > 0
+      ? "SUNLIGHT MAINTAINED"
+      : "LIGHT LOCKED · HOLD FOR 01:00";
+  }
+
+  const elapsedSeconds = Math.floor(objectiveElapsedMs / 1000);
+  objectiveClock.firstChild.textContent = formatObjectiveTime(objectiveElapsedMs);
+  objectiveProgressFill.style.width = `${(objectiveElapsedMs / OBJECTIVE_DURATION_MS) * 100}%`;
+  objectiveProgress.setAttribute("aria-valuenow", String(elapsedSeconds));
+
+  if (objectiveElapsedMs >= OBJECTIVE_DURATION_MS) {
+    objectiveComplete = true;
+    missionPanel.classList.remove("is-holding");
+    missionPanel.classList.add("is-complete");
+    objectiveStatus.textContent = "MISSION COMPLETE";
+    completionBanner.hidden = false;
+  }
+}
+
+initializeMirrorAlignment();
 
 function polygon(points, fillStyle) {
   context.beginPath();
@@ -479,8 +599,7 @@ function drawCollector(mirror, time) {
   const { x, y, scale, active, id, phase, visualAzimuth } = mirror;
   const selected = mirror === selectedMirror;
   const hovered = mirror === hoveredMirror;
-  const target = targetForMirror(mirror);
-  const tilt = requiredMirrorAngle(mirror, target);
+  const tilt = mirrorSurfaceAngle(mirror);
 
   context.save();
   context.translate(x, y);
@@ -621,14 +740,16 @@ function drawSolarCollectors(time) {
   }
 
   if (selectedMirror.active) {
-    const target = targetForMirror(selectedMirror);
-    context.beginPath();
-    context.arc(target.x, target.y, 12, 0, Math.PI * 2);
-    context.strokeStyle = "rgba(128, 240, 255, 0.82)";
-    context.lineWidth = 1.5;
-    context.setLineDash([3, 3]);
-    context.stroke();
-    context.setLineDash([]);
+    const beam = selectedMirror.beam;
+    if (beam) {
+      context.beginPath();
+      context.arc(beam.closestPoint.x, beam.closestPoint.y, 12, 0, Math.PI * 2);
+      context.strokeStyle = "rgba(128, 240, 255, 0.82)";
+      context.lineWidth = 1.5;
+      context.setLineDash([3, 3]);
+      context.stroke();
+      context.setLineDash([]);
+    }
   }
 }
 
@@ -677,15 +798,17 @@ function drawLightPaths() {
     }
 
     const focused = mirror === selectedMirror || mirror === hoveredMirror;
-    const point = mirrorCenter(mirror);
-    const target = targetForMirror(mirror);
+    const beam = mirror.beam;
+    if (!beam) {
+      continue;
+    }
     drawDirectionalBeam(
-      SUN_POSITION, point,
+      SUN_POSITION, beam.point,
       "#ffe9b2", "#ffd783",
       focused ? 0.92 : 0.28, focused ? 1.8 : 1, focused ? 7 : 4, true,
     );
     drawDirectionalBeam(
-      point, target,
+      beam.point, beam.end,
       "#9af4ff", "#51cfe4",
       focused ? 0.98 : 0.36, focused ? 2.5 : 1.2, focused ? 9 : 5, false,
     );
@@ -704,6 +827,7 @@ function drawLandscape(time) {
   updateSolarCollectors(time);
   easeMirrorAlignment();
   updateCollectorReception();
+  updateObjective(time);
   drawTubeBackdrop(time);
   drawTubeCeiling();
   drawTubeWalls();
