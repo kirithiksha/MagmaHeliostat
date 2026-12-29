@@ -624,9 +624,7 @@ function selectLevel(level) {
   objectiveClock.firstChild.textContent = formatObjectiveTime(0);
   objectiveProgressFill.style.width = "0%";
   objectiveProgress.setAttribute("aria-valuenow", "0");
-  objectiveStatus.textContent = currentLevelConfig().tutorial
-    ? "AIM A MIRROR TO BEGIN"
-    : "ALIGN ALL 3 COLLECTORS";
+  objectiveStatus.textContent = "AIM A MIRROR TO BEGIN";
 
   selectedMirror = controllableMirrors[0];
   hoveredMirror = null;
