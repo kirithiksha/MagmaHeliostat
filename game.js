@@ -26,9 +26,10 @@ const mirrors = [
   { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
   { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
 ];
+const controllableMirrors = mirrors.filter((mirror) => mirror.active);
 const aimReadout = document.getElementById("aim-readout");
 const liveStatus = document.getElementById("mirror-live-status");
-let selectedMirror = mirrors[0];
+let selectedMirror = controllableMirrors[0];
 let hoveredMirror = null;
 let dragState = null;
 let frameQueued = false;
@@ -615,7 +616,12 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("keydown", (event) => {
   const step = event.shiftKey ? 0.005 : 0.025;
-  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+  if (event.key === "PageUp" || event.key === "PageDown") {
+    const currentIndex = controllableMirrors.indexOf(selectedMirror);
+    const direction = event.key === "PageDown" ? 1 : -1;
+    const nextIndex = (currentIndex + direction + controllableMirrors.length) % controllableMirrors.length;
+    selectedMirror = controllableMirrors[nextIndex];
+  } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     const direction = event.key === "ArrowRight" ? 1 : -1;
     selectedMirror.azimuth = clamp(selectedMirror.azimuth + direction * step, -0.8, 0.8);
   } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {

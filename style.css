@@ -895,6 +895,13 @@ h1 span {
     font-size: 7px;
   }
 
+  .mirror-cycle-hint,
+  .mirror-cycle-divider,
+  .fine-control-hint,
+  .fine-control-divider {
+    display: none;
+  }
+
   .bottom-hud {
     right: 12px;
     bottom: 14px;

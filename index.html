@@ -23,7 +23,7 @@
           A basalt lava tube with glowing geothermal fissures, a marked path, and reflective heliostat arrays.
         </canvas>
         <p class="screen-reader-only" id="mirror-controls-help">
-          Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use left and right arrow keys to rotate and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
+          Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
         </p>
         <p class="screen-reader-only" id="mirror-live-status" aria-live="polite"></p>
 
@@ -88,9 +88,13 @@
         <div class="scene-label"><span class="live-dot"></span> LAVA TUBE 04 <span class="label-divider">/</span> 4,820 M ALT</div>
         <div class="interaction-hint" aria-hidden="true">
           <span class="drag-icon">↔↕</span>
-          <span>DRAG TO ROTATE / TILT</span>
+          <span>DRAG: YAW / TILT</span>
           <span class="hint-divider">·</span>
           <span>← → / ↑ ↓</span>
+          <span class="hint-divider mirror-cycle-divider">·</span>
+          <span class="mirror-cycle-hint">PG↑ / PG↓ SELECT</span>
+          <span class="hint-divider fine-control-divider">·</span>
+          <span class="fine-control-hint">SHIFT FINE</span>
           <span class="aim-readout" id="aim-readout">A1 · 0°</span>
         </div>
 
