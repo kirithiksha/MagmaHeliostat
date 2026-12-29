@@ -384,7 +384,7 @@ function drawBasaltOutcrops() {
 }
 
 function drawCollector(mirror, time) {
-  const { x, y, scale, active, id, phase, visualAzimuth, visualElevation } = mirror;
+  const { x, y, scale, active, id, phase, visualAzimuth } = mirror;
   const selected = mirror === selectedMirror;
   const hovered = mirror === hoveredMirror;
   const target = targetForMirror(mirror);
@@ -613,6 +613,7 @@ function drawLandscape(time) {
   drawGeothermalVents(time);
   drawLightPaths();
   drawReceiver(time);
+  drawSolarCollectors(time);
   for (const mirror of mirrors) {
     drawCollector(mirror, time);
   }

@@ -17,13 +17,13 @@
           height="720"
           role="application"
           tabindex="0"
-          aria-label="Interactive basalt lava tube. Drag an active heliostat mirror horizontally to rotate it and vertically to tilt it. Use arrow keys for fine control."
+          aria-label="Interactive lava tube with a visible sun. Dashed gold beams travel from the sun to the heliostat mirrors, then cyan arrowed beams reflect toward the solar collector array."
           aria-describedby="mirror-controls-help"
         >
-          A basalt lava tube with glowing geothermal fissures, a marked path, and reflective heliostat arrays.
+          A basalt lava tube with a visible sun, incoming gold sunbeams, cyan reflected beams, and a solar collector array.
         </canvas>
         <p class="screen-reader-only" id="mirror-controls-help">
-          Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
+          Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected beams toward the solar collectors. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
         </p>
         <p class="screen-reader-only" id="mirror-live-status" aria-live="polite"></p>
 
@@ -96,6 +96,10 @@
           <span class="hint-divider fine-control-divider">·</span>
           <span class="fine-control-hint">SHIFT FINE</span>
           <span class="aim-readout" id="aim-readout">A1 · 0°</span>
+        </div>
+        <div class="beam-legend" aria-hidden="true">
+          <span><i class="sunlight-line"></i> SUNLIGHT IN</span>
+          <span><i class="reflected-line"></i> REFLECTED TO COLLECTORS</span>
         </div>
 
         <section class="bottom-hud" aria-label="Heliostat field status">
