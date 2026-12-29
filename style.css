@@ -1212,12 +1212,11 @@ h1 span {
   }
 
   .scene-label {
-    top: 265px;
-    font-size: 7px;
+    display: none;
   }
 
   .interaction-hint {
-    top: 296px;
+    top: 400px;
     gap: 6px;
     font-size: 7px;
   }

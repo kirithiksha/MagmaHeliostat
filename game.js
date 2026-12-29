@@ -72,6 +72,7 @@ const objectiveTotal = document.getElementById("objective-total");
 const controlsHelp = document.getElementById("mirror-controls-help");
 const sceneRoomName = document.getElementById("scene-room-name");
 const sceneRoomDetail = document.getElementById("scene-room-detail");
+const simulationCoordinate = document.getElementById("simulation-coordinate");
 const environmentAirflowLabel = document.getElementById("environment-airflow-label");
 const environmentAirflowValue = document.getElementById("environment-airflow-value");
 const environmentConditionLabel = document.getElementById("environment-condition-label");
@@ -88,7 +89,7 @@ let objectiveElapsedMs = 0;
 let previousObjectiveFrameTime = null;
 let objectiveComplete = false;
 let lossNoticeUntil = 0;
-let tutorialHasAdjustedMirror = false;
+let playerHasAdjustedMirror = false;
 let currentLevel = 1;
 let levelStartedAt = performance.now();
 
@@ -102,6 +103,7 @@ if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(missionKicker instanceof HTMLElement) || !(objectiveTitle instanceof HTMLElement)
   || !(objectiveTotal instanceof HTMLElement) || !(controlsHelp instanceof HTMLElement)
   || !(sceneRoomName instanceof HTMLElement) || !(sceneRoomDetail instanceof HTMLElement)
+  || !(simulationCoordinate instanceof HTMLElement)
   || !(environmentAirflowLabel instanceof HTMLElement) || !(environmentAirflowValue instanceof HTMLElement)
   || !(environmentConditionLabel instanceof HTMLElement) || !(environmentConditionValue instanceof HTMLElement)
   || !(shadowLegend instanceof HTMLElement) || !(completionKicker instanceof HTMLElement)
@@ -283,7 +285,7 @@ function updateShadowHazard(time) {
     shadowPathHistory.length = 0;
     shadowStatus.classList.remove("is-active");
     shadowStatus.classList.add("is-paused");
-    shadowStatus.textContent = "SHADOW PAUSED · REDUCED MOTION";
+    shadowStatus.textContent = "PAUSED · REDUCED MOTION";
     return;
   }
   shadowStatus.classList.remove("is-paused");
@@ -311,8 +313,8 @@ function updateShadowHazard(time) {
   }
 
   const statusText = trailingShadow.active
-    ? "SHADOW ECHO ACTIVE · 3S TRAIL"
-    : "SHADOW ECHO FORMING · 3S DELAY";
+    ? "ECHO ACTIVE · 3S TRAIL"
+    : "ECHO FORMING · 3S DELAY";
   shadowStatus.classList.toggle("is-active", trailingShadow.active);
   if (shadowStatus.textContent !== statusText) {
     shadowStatus.textContent = statusText;
@@ -481,11 +483,11 @@ function updateObjective(time) {
 
   const config = currentLevelConfig();
   const objectiveDurationMs = config.durationMs;
-  const awaitingTutorialAim = config.tutorial && !tutorialHasAdjustedMirror;
-  const allCollectorsLit = !awaitingTutorialAim && solarCollectors.every(
+  const awaitingAim = !playerHasAdjustedMirror;
+  const allCollectorsLit = !awaitingAim && solarCollectors.every(
     (collector) => collector.illumination >= MIN_ILLUMINATION_PERCENT,
   );
-  if (awaitingTutorialAim) {
+  if (awaitingAim) {
     objectiveElapsedMs = 0;
     previousObjectiveFrameTime = null;
     missionPanel.classList.remove("is-holding");
@@ -536,12 +538,12 @@ function updateTutorial() {
   if (config.tutorial) {
     stepLabel = objectiveComplete
       ? `LEVEL ${level} CLEAR`
-      : tutorialHasAdjustedMirror
+      : playerHasAdjustedMirror
         ? "STEP 2 / 2"
         : "STEP 1 / 2";
     stepCopy = objectiveComplete
       ? "All three collectors stayed at 80% or higher for the full 60 seconds."
-      : tutorialHasAdjustedMirror
+      : playerHasAdjustedMirror
         ? "Track all 3 moving collectors. Keep every meter at 80% or higher for 60 continuous seconds."
         : "Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.";
   } else {
@@ -578,6 +580,9 @@ function updateLevelPresentation() {
   environmentAirflowValue.textContent = config.tutorial ? "LOW" : "HIGH";
   environmentConditionLabel.textContent = config.tutorial ? "VENT CYCLE" : "SHADOW TRAIL";
   environmentConditionValue.textContent = config.tutorial ? "OFFLINE" : "3 SEC ECHO";
+  simulationCoordinate.textContent = config.tutorial
+    ? "SIMULATION · TRAINING BAY 01"
+    : "SIMULATION · PRESSURE VAULT";
   shadowStatus.hidden = !config.shadowEnabled;
   shadowLegend.hidden = !config.shadowEnabled;
   completionKicker.textContent = `LEVEL ${level} CLEAR`;
@@ -585,6 +590,9 @@ function updateLevelPresentation() {
   completionCopy.textContent = config.tutorial
     ? `All three collectors stayed at 80% or higher for ${duration}.`
     : `All three collectors held at 80% or higher for the full ${duration} cycle.`;
+  canvas.textContent = config.tutorial
+    ? "A controlled training room with a visible sun, incoming gold sunbeams, cyan reflected beams, and moving solar collectors on a marked track. The vent cycle is disabled."
+    : "A high-pressure basalt room with moving collectors, cycling vents, and a three-second shadow trail that disrupts reflected sunlight.";
   canvas.setAttribute(
     "aria-label",
     config.tutorial
@@ -593,7 +601,7 @@ function updateLevelPresentation() {
   );
   controlsHelp.textContent = config.tutorial
     ? "Level 1 is a controlled training room; basalt vent hazards are offline. Three collectors travel around the oval track. Keep each at or above 80 percent illumination for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes."
-    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Basalt vents warn before erupting and buffet nearby mirrors. A shadow follows the selected mirror's aimpoint with a three-second delay and blocks reflected sunlight where it crosses a beam. Use the existing mouse and keyboard controls to adjust mirrors.";
+    : "Level 2 is the high-pressure finale. Keep all three collectors at or above 80 percent for the full 24-minute Sol Cycle; any dip resets the timer. Basalt vents warn before erupting and buffet nearby mirrors. A shadow follows the selected mirror's aimpoint with a three-second delay and blocks reflected sunlight where it crosses a beam. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt. When the canvas is focused, Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
 }
 
 function selectLevel(level) {
@@ -610,7 +618,7 @@ function selectLevel(level) {
   previousObjectiveFrameTime = null;
   objectiveComplete = false;
   lossNoticeUntil = 0;
-  tutorialHasAdjustedMirror = false;
+  playerHasAdjustedMirror = false;
   missionPanel.classList.remove("is-holding", "is-complete");
   completionBanner.hidden = true;
   objectiveClock.firstChild.textContent = formatObjectiveTime(0);
@@ -1423,7 +1431,7 @@ canvas.addEventListener("pointermove", (event) => {
       -0.55,
       0.55,
     );
-    tutorialHasAdjustedMirror = tutorialHasAdjustedMirror
+    playerHasAdjustedMirror = playerHasAdjustedMirror
       || selectedMirror.azimuth !== dragState.startAzimuth
       || selectedMirror.elevation !== dragState.startElevation;
     hoveredMirror = selectedMirror;
@@ -1486,7 +1494,7 @@ canvas.addEventListener("keydown", (event) => {
 
   if (selectedMirror === mirrorBeforeInput
     && (selectedMirror.azimuth !== previousAzimuth || selectedMirror.elevation !== previousElevation)) {
-    tutorialHasAdjustedMirror = true;
+    playerHasAdjustedMirror = true;
   }
   event.preventDefault();
   announceAim();
