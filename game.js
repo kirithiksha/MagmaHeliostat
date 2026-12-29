@@ -15,6 +15,7 @@ if (!context) {
 const WIDTH = 1280;
 const HEIGHT = 720;
 const SUN_POSITION = { x: 642, y: 220 };
+const CURRENT_LEVEL = 1;
 const MIN_ILLUMINATION_PERCENT = 80;
 const OBJECTIVE_DURATION_MS = 60_000;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -54,6 +55,8 @@ const objectiveStatus = document.getElementById("objective-status");
 const missionPanel = document.querySelector(".mission-panel");
 const completionBanner = document.getElementById("completion-banner");
 const ventStatus = document.getElementById("vent-status");
+const tutorialStepLabel = document.getElementById("tutorial-step-label");
+const tutorialStepCopy = document.getElementById("tutorial-step-copy");
 let selectedMirror = controllableMirrors[0];
 let hoveredMirror = null;
 let dragState = null;
@@ -62,12 +65,14 @@ let objectiveElapsedMs = 0;
 let previousObjectiveFrameTime = null;
 let objectiveComplete = false;
 let lossNoticeUntil = 0;
+let tutorialHasAdjustedMirror = false;
 
 if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(objectiveClock instanceof HTMLElement) || !(objectiveProgress instanceof HTMLElement)
   || !(objectiveProgressFill instanceof HTMLElement) || !(objectiveStatus instanceof HTMLElement)
   || !(missionPanel instanceof HTMLElement) || !(completionBanner instanceof HTMLElement)
-  || !(ventStatus instanceof HTMLElement)) {
+  || !(ventStatus instanceof HTMLElement) || !(tutorialStepLabel instanceof HTMLElement)
+  || !(tutorialStepCopy instanceof HTMLElement)) {
   throw new Error("Required heliostat gameplay interface elements were not found.");
 }
 
@@ -115,6 +120,27 @@ function updateSolarCollectors(time) {
 }
 
 function updateVentHazards(time) {
+  if (CURRENT_LEVEL === 1) {
+    for (const vent of basaltVents) {
+      vent.state = "dormant";
+      vent.progress = 0;
+      vent.strength = 0;
+      vent.plumeX = vent.x;
+      vent.plumeY = vent.y;
+    }
+    for (const mirror of mirrors) {
+      mirror.ventSeverity = 0;
+      mirror.ventDeflection = 0;
+    }
+    ventStatus.classList.remove("is-warning", "is-erupting", "is-cooling");
+    ventStatus.classList.add("is-quiet", "is-disabled");
+    const statusText = "CYCLE LOCKED · SAFE ROOM";
+    if (ventStatus.textContent !== statusText) {
+      ventStatus.textContent = statusText;
+    }
+    return;
+  }
+
   for (const vent of basaltVents) {
     const elapsed = time - vent.startDelay;
     if (elapsed < 0) {
@@ -189,6 +215,7 @@ function updateVentHazards(time) {
   for (const status of ["quiet", "warning", "erupting", "cooling"]) {
     ventStatus.classList.toggle(`is-${status}`, state === status);
   }
+  ventStatus.classList.remove("is-disabled");
   if (ventStatus.textContent !== statusText) {
     ventStatus.textContent = statusText;
   }
@@ -356,8 +383,28 @@ function updateObjective(time) {
     objectiveComplete = true;
     missionPanel.classList.remove("is-holding");
     missionPanel.classList.add("is-complete");
-    objectiveStatus.textContent = "MISSION COMPLETE";
+    objectiveStatus.textContent = `LEVEL ${String(CURRENT_LEVEL).padStart(2, "0")} COMPLETE`;
     completionBanner.hidden = false;
+  }
+}
+
+function updateTutorial() {
+  const level = String(CURRENT_LEVEL).padStart(2, "0");
+  const stepLabel = objectiveComplete
+    ? `LEVEL ${level} CLEAR`
+    : tutorialHasAdjustedMirror
+      ? "STEP 2 / 2"
+      : "STEP 1 / 2";
+  const stepCopy = objectiveComplete
+    ? "All three collectors stayed at 80% or higher for the full 60 seconds."
+    : tutorialHasAdjustedMirror
+      ? "Track all 3 moving collectors. Keep every meter at 80% or higher for 60 continuous seconds."
+      : "Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.";
+  if (tutorialStepLabel.textContent !== stepLabel) {
+    tutorialStepLabel.textContent = stepLabel;
+  }
+  if (tutorialStepCopy.textContent !== stepCopy) {
+    tutorialStepCopy.textContent = stepCopy;
   }
 }
 
@@ -998,6 +1045,7 @@ function drawLandscape(time, clockTime = time) {
   easeMirrorAlignment();
   updateCollectorReception();
   updateObjective(clockTime);
+  updateTutorial();
   drawTubeBackdrop(time);
   drawTubeCeiling();
   drawTubeWalls();
@@ -1101,6 +1149,9 @@ canvas.addEventListener("pointermove", (event) => {
       -0.55,
       0.55,
     );
+    tutorialHasAdjustedMirror = tutorialHasAdjustedMirror
+      || selectedMirror.azimuth !== dragState.startAzimuth
+      || selectedMirror.elevation !== dragState.startElevation;
     hoveredMirror = selectedMirror;
     canvas.style.cursor = "grabbing";
     announceAim(false);
@@ -1138,6 +1189,9 @@ canvas.addEventListener("pointerleave", () => {
 
 canvas.addEventListener("keydown", (event) => {
   const step = event.shiftKey ? 0.005 : 0.025;
+  const mirrorBeforeInput = selectedMirror;
+  const previousAzimuth = selectedMirror.azimuth;
+  const previousElevation = selectedMirror.elevation;
   if (event.key === "PageUp" || event.key === "PageDown") {
     const currentIndex = controllableMirrors.indexOf(selectedMirror);
     const direction = event.key === "PageDown" ? 1 : -1;
@@ -1156,6 +1210,10 @@ canvas.addEventListener("keydown", (event) => {
     return;
   }
 
+  if (selectedMirror === mirrorBeforeInput
+    && (selectedMirror.azimuth !== previousAzimuth || selectedMirror.elevation !== previousElevation)) {
+    tutorialHasAdjustedMirror = true;
+  }
   event.preventDefault();
   announceAim();
   requestRender();

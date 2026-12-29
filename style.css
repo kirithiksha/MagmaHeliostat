@@ -264,7 +264,8 @@ h1 span {
 .mission-number {
   color: #d48e62;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 8px;
+  white-space: nowrap;
 }
 
 .mission-panel h2 {
@@ -394,6 +395,16 @@ h1 span {
 .vent-status.is-cooling {
   border-left-color: #aa7753;
   color: #d4aa85;
+}
+
+.vent-status.is-disabled {
+  border-left-color: #6fc69a;
+  background: rgba(61, 123, 83, 0.12);
+  color: #a6dcba;
+}
+
+.vent-status.is-disabled::before {
+  color: #8bd2a7;
 }
 
 .completion-banner {

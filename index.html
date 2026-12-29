@@ -17,13 +17,13 @@
           height="720"
           role="application"
           tabindex="0"
-          aria-label="Interactive lava tube with moving solar collectors. Keep all three collectors at 80 percent illumination for 60 seconds to complete the objective."
+          aria-label="Level 1 controlled heliostat training room with moving collectors. Keep all three collectors at 80 percent illumination for 60 seconds; vent hazards are disabled."
           aria-describedby="mirror-controls-help"
         >
-          A basalt lava tube with a visible sun, incoming gold sunbeams, cyan reflected beams, and moving solar collectors on a marked track.
+          A controlled training room with a visible sun, incoming gold sunbeams, cyan reflected beams, and moving solar collectors on a marked track. The vent cycle is disabled.
         </canvas>
         <p class="screen-reader-only" id="mirror-controls-help">
-          Three solar collectors continuously travel around the marked oval track. Keep each collector at or above 80 percent illumination for 60 continuous seconds to complete the objective; any collector falling below 80 percent resets the timer. Basalt vents telegraph pressure build-ups before erupting; their moving heat plumes buffet nearby mirrors and weaken reflected sunlight. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
+          Level 1 is a controlled training room; basalt vent hazards are offline. Three collectors travel around the oval track. Keep each at or above 80 percent illumination for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
         </p>
         <p class="screen-reader-only" id="mirror-live-status" aria-live="polite"></p>
 
@@ -31,15 +31,15 @@
           <div class="brand">
             <span class="brand-mark" aria-hidden="true"><span></span></span>
             <div>
-              <p class="eyebrow">FIELD OPERATIONS <span>·</span> SECTOR 04</p>
+              <p class="eyebrow">TUTORIAL CHAMBER <span>·</span> LEVEL 01</p>
               <h1>MAGMA <span>HELIOSTAT</span></h1>
             </div>
           </div>
           <div class="top-status">
             <div class="status-pill"><span class="live-dot"></span> GRID ONLINE</div>
             <div class="cycle">
-              <span class="eyebrow">SOL CYCLE</span>
-              <strong>18:42 <span>/ 24:00</span></strong>
+              <span class="eyebrow">TRAINING MODE</span>
+              <strong>LEVEL 01 <span>/ CONTROLLED</span></strong>
             </div>
             <div class="crew-badge"><span>✦</span> 03</div>
           </div>
@@ -47,11 +47,11 @@
 
         <aside class="mission-panel glass-panel">
           <div class="panel-heading">
-            <span class="eyebrow">PRIMARY DIRECTIVE</span>
-            <span class="mission-number">#07</span>
+            <span class="eyebrow">LEVEL 01 TUTORIAL</span>
+            <span class="mission-number" id="tutorial-step-label">STEP 1 / 2</span>
           </div>
           <h2>Hold the<br>Solar Line</h2>
-          <p class="panel-copy">Keep all 3 collectors at 80% for 60 seconds; any dip resets. Vents warn before plumes buffet nearby mirrors.</p>
+          <p class="panel-copy" id="tutorial-step-copy" aria-live="polite" aria-atomic="true">Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.</p>
           <div class="progress-label">
             <span>SUSTAINED TIME</span>
             <strong id="objective-clock">00:00<span class="objective-total"> / 01:00</span></strong>
@@ -89,7 +89,7 @@
           <div class="telemetry-foot"><span>PREV. CYCLE</span><strong>71.2 MW</strong></div>
         </aside>
 
-        <div class="scene-label"><span class="live-dot"></span> LAVA TUBE 04 <span class="label-divider">/</span> 4,820 M ALT</div>
+        <div class="scene-label"><span class="live-dot"></span> TRAINING ROOM 01 <span class="label-divider">/</span> VENTS OFFLINE</div>
         <div class="interaction-hint" aria-hidden="true">
           <span class="drag-icon">↔↕</span>
           <span>DRAG: YAW / TILT</span>
@@ -148,17 +148,17 @@
           </div>
           <div class="environment-status">
             <span class="wind-icon" aria-hidden="true">≋</span>
-            <div><span class="eyebrow">TUNNEL DRAFT</span><strong>12 <small>KM/H</small></strong></div>
+            <div><span class="eyebrow">ROOM AIRFLOW</span><strong>LOW</strong></div>
             <span class="env-divider"></span>
-            <div class="weather"><span class="eyebrow">CONDITIONS</span><strong><i></i> GEOTHERMAL HAZE</strong></div>
+            <div class="weather"><span class="eyebrow">VENT CYCLE</span><strong><i></i> OFFLINE</strong></div>
           </div>
         </section>
         <div class="corner-coordinates">LAT 18° 32′ S <span>·</span> LONG 27° 14′ E</div>
         <div class="completion-banner" id="completion-banner" role="status" aria-live="assertive" hidden>
           <span class="completion-emblem" aria-hidden="true">✓</span>
-          <span class="eyebrow">OBJECTIVE COMPLETE</span>
-          <strong>Solar line sustained</strong>
-          <p>All three collectors held at 80% or higher for 01:00.</p>
+          <span class="eyebrow">LEVEL 01 CLEAR</span>
+          <strong>Tutorial complete</strong>
+          <p>All three collectors stayed at 80% or higher for 60 seconds.</p>
         </div>
       </section>
     </main>
