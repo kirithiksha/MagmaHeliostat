@@ -187,7 +187,7 @@ function updateVentHazards(time) {
       mirror.ventSeverity = 0;
       mirror.ventDeflection = 0;
     }
-    ventStatus.classList.remove("is-warning", "is-erupting", "is-cooling", "is-disabled");
+    ventStatus.classList.remove("is-warning", "is-erupting", "is-cooling", "is-disabled", "is-contact");
     ventStatus.classList.add("is-quiet");
     const disabled = !config.ventsEnabled;
     const statusText = disabled
@@ -239,6 +239,7 @@ function updateVentHazards(time) {
     const point = mirrorCenter(mirror);
     let strongestDisturbance = 0;
     let deflectionDirection = 0;
+    let contactVentId = null;
     for (const vent of basaltVents) {
       if (vent.state !== "erupting") {
         continue;
@@ -249,19 +250,26 @@ function updateVentHazards(time) {
       if (disturbance > strongestDisturbance) {
         strongestDisturbance = disturbance;
         deflectionDirection = vent.direction;
+        contactVentId = vent.id;
       }
     }
     mirror.ventSeverity = strongestDisturbance;
     mirror.ventDeflection = deflectionDirection * strongestDisturbance * 0.075;
+    mirror.ventContactId = contactVentId;
   }
 
   const activeVent = basaltVents.find((vent) => vent.state === "erupting");
   const warningVent = basaltVents.find((vent) => vent.state === "warning");
   const coolingVent = basaltVents.find((vent) => vent.state === "cooling");
   const state = activeVent ? "erupting" : warningVent ? "warning" : coolingVent ? "cooling" : "quiet";
-  const statusText = activeVent
-    ? `${activeVent.id} · MOVING ERUPTION / ARRAY AT RISK`
-    : warningVent
+  const contactVent = selectedMirror.ventSeverity >= 0.2
+    ? basaltVents.find((vent) => vent.id === selectedMirror.ventContactId)
+    : null;
+  const statusText = contactVent
+    ? `CONTACT · ${selectedMirror.id} BUFFETED BY ${contactVent.id}`
+    : activeVent
+      ? `${activeVent.id} · MOVING ERUPTION / ARRAY AT RISK`
+      : warningVent
       ? `${warningVent.id} · ROUTE MARKED / PRESSURE RISING`
       : coolingVent
         ? `${coolingVent.id} · COOLING / ROUTE CLEARING`
@@ -270,6 +278,7 @@ function updateVentHazards(time) {
     ventStatus.classList.toggle(`is-${status}`, state === status);
   }
   ventStatus.classList.remove("is-disabled");
+  ventStatus.classList.toggle("is-contact", Boolean(contactVent));
   if (ventStatus.textContent !== statusText) {
     ventStatus.textContent = statusText;
   }
@@ -281,7 +290,7 @@ function updateShadowHazard(time) {
     trailingShadow.active = false;
     trailingShadow.path = [];
     shadowStatus.hidden = true;
-    shadowStatus.classList.remove("is-active", "is-paused");
+    shadowStatus.classList.remove("is-active", "is-paused", "is-contact");
     shadowPathHistory.length = 0;
     return;
   }
@@ -449,6 +458,7 @@ function reflectedBeamFor(mirror) {
     },
     distanceAlong,
     intensity,
+    shadowCoverage,
   };
 }
 
@@ -462,6 +472,7 @@ function updateCollectorReception() {
 
   for (const mirror of mirrors) {
     mirror.beam = null;
+    mirror.shadowSeverity = 0;
     if (!mirror.active) {
       continue;
     }
@@ -469,6 +480,7 @@ function updateCollectorReception() {
     const collector = solarCollectors[mirror.collector];
     const beam = reflectedBeamFor(mirror);
     mirror.beam = beam;
+    mirror.shadowSeverity = beam.shadowCoverage;
     collector.rotation = Math.atan2(collector.y - beam.point.y, collector.x - beam.point.x) + Math.PI / 2;
     collector.power += beam.intensity;
     collector.mirrorCount += 1;
@@ -499,6 +511,17 @@ function updateCollectorReception() {
       display.meter.setAttribute("aria-valuenow", String(collector.illumination));
       display.row.classList.toggle("is-lit", collector.receiving);
     }
+  }
+
+  const shadowContact = trailingShadow.active && selectedMirror.shadowSeverity >= 0.18;
+  shadowStatus.classList.toggle("is-contact", shadowContact);
+  const shadowText = shadowContact
+    ? `CONTACT · ${selectedMirror.id} BEAM SHADOWED`
+    : trailingShadow.active
+      ? "RETRACING · 3.0S DELAY"
+      : "ECHO FORMING · 3S DELAY";
+  if (!shadowStatus.hidden && shadowStatus.textContent !== shadowText) {
+    shadowStatus.textContent = shadowText;
   }
 }
 
@@ -1224,6 +1247,35 @@ function drawCollector(mirror, time) {
 
   context.restore();
   context.restore();
+
+  if (selected) {
+    const ventContact = mirror.ventSeverity >= 0.2;
+    const shadowContact = mirror.shadowSeverity >= 0.18;
+    if (ventContact || shadowContact) {
+      const color = ventContact ? "#ff8056" : "#c9a8ff";
+      const label = ventContact && shadowContact
+        ? "VENT + SHADOW CONTACT"
+        : ventContact
+          ? "VENT BUFFET"
+          : "BEAM SHADOWED";
+      const contactX = mirror.x;
+      const contactY = mirror.y - 65 * mirror.scale;
+      context.save();
+      context.globalAlpha = 0.65 + Math.sin(time * 0.012) * 0.2;
+      context.beginPath();
+      context.arc(contactX, contactY, 29 + Math.sin(time * 0.01) * 3, 0, Math.PI * 2);
+      context.setLineDash([5, 4]);
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = color;
+      context.font = "bold 8px Consolas, monospace";
+      context.textAlign = "center";
+      context.fillText(label, contactX, contactY - 38);
+      context.restore();
+    }
+  }
 }
 
 function drawReceiver(time) {
@@ -1342,6 +1394,13 @@ function drawLightPaths() {
       "#9af4ff", "#51cfe4",
       focused ? 0.98 : 0.36, focused ? 2.5 : 1.2, focused ? 9 : 5, false,
     );
+    if (beam.shadowCoverage >= 0.18) {
+      drawDirectionalBeam(
+        beam.point, beam.end,
+        "#d4b8ff", "#a57bd4",
+        focused ? 0.88 : 0.42, focused ? 2 : 1.2, focused ? 7 : 4, true,
+      );
+    }
   }
 }
 
