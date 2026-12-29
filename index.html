@@ -17,13 +17,13 @@
           height="720"
           role="application"
           tabindex="0"
-          aria-label="Interactive lava tube with a visible sun and three solar collectors moving continuously around a marked track. Dashed gold beams travel to the heliostat mirrors, then cyan arrowed beams reflect toward the collectors."
+          aria-label="Interactive lava tube with moving solar collectors. Keep all three collectors at 80 percent illumination for 60 seconds to complete the objective."
           aria-describedby="mirror-controls-help"
         >
           A basalt lava tube with a visible sun, incoming gold sunbeams, cyan reflected beams, and moving solar collectors on a marked track.
         </canvas>
         <p class="screen-reader-only" id="mirror-controls-help">
-          Three solar collectors continuously travel around the marked oval track and glow when receiving reflected light. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show the reflected path to a moving collector. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
+          Three solar collectors continuously travel around the marked oval track. Keep each collector at or above 80 percent illumination for 60 continuous seconds to complete the objective; any collector falling below 80 percent resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, left and right arrow keys to rotate, and up and down arrow keys to tilt. Hold Shift while using the arrow keys or dragging for finer control. Press Home to reset both axes.
         </p>
         <p class="screen-reader-only" id="mirror-live-status" aria-live="polite"></p>
 
@@ -50,17 +50,20 @@
             <span class="eyebrow">PRIMARY DIRECTIVE</span>
             <span class="mission-number">#07</span>
           </div>
-          <h2>Charge the<br>Caldera Core</h2>
-          <p class="panel-copy">Align the mirror field to reach peak thermal output.</p>
+          <h2>Hold the<br>Solar Line</h2>
+          <p class="panel-copy">Keep all three collectors at 80% or higher for 60 seconds. Any dip resets the timer.</p>
           <div class="progress-label">
-            <span>CORE CHARGE</span>
-            <strong>68<span>%</span></strong>
+            <span>SUSTAINED TIME</span>
+            <strong id="objective-clock">00:00<span class="objective-total"> / 01:00</span></strong>
           </div>
-          <div class="progress-track"><span></span></div>
+          <div class="progress-track" id="objective-progress" role="progressbar" aria-label="Continuous objective time" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0">
+            <span id="objective-progress-fill"></span>
+          </div>
           <div class="mission-foot">
-            <span><i class="tiny-icon target-icon"></i> TARGET</span>
-            <strong>1,200 MWh</strong>
+            <span><i class="tiny-icon target-icon"></i> MIN. LIGHT</span>
+            <strong>80% EACH</strong>
           </div>
+          <div class="objective-status" id="objective-status" role="status" aria-live="polite">ALIGN ALL 3 COLLECTORS</div>
         </aside>
 
         <aside class="telemetry-panel glass-panel">
@@ -150,6 +153,12 @@
           </div>
         </section>
         <div class="corner-coordinates">LAT 18° 32′ S <span>·</span> LONG 27° 14′ E</div>
+        <div class="completion-banner" id="completion-banner" role="status" aria-live="assertive" hidden>
+          <span class="completion-emblem" aria-hidden="true">✓</span>
+          <span class="eyebrow">OBJECTIVE COMPLETE</span>
+          <strong>Solar line sustained</strong>
+          <p>All three collectors held at 80% or higher for 01:00.</p>
+        </div>
       </section>
     </main>
   </body>
