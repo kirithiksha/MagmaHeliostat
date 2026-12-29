@@ -122,6 +122,9 @@ const LEVEL_CONFIGS = {
   },
 };
 const MIN_ILLUMINATION_PERCENT = 80;
+const SCORE_POINTS_PER_LIT_SECOND = 10;
+const SCORE_POINTS_PER_ILLUMINATION_PERCENT = 0.25;
+const LEVEL_COMPLETION_BONUS = { 1: 1_000, 2: 5_000 };
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const mirrors = [
   { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, collector: 1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
@@ -173,6 +176,7 @@ const shadowLegend = document.getElementById("shadow-legend");
 const completionKicker = document.getElementById("completion-kicker");
 const completionTitle = document.getElementById("completion-title");
 const completionCopy = document.getElementById("completion-copy");
+const scoreValue = document.getElementById("score-value");
 let selectedMirror = controllableMirrors[0];
 let hoveredMirror = null;
 let dragState = null;
@@ -180,6 +184,8 @@ let frameQueued = false;
 let objectiveElapsedMs = 0;
 let previousObjectiveFrameTime = null;
 let objectiveComplete = false;
+let gameScore = 0;
+const completionBonusesAwarded = new Set();
 let lossNoticeUntil = 0;
 let playerHasAdjustedMirror = false;
 let currentLevel = 1;
@@ -201,7 +207,8 @@ if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(environmentConditionLabel instanceof HTMLElement) || !(environmentConditionValue instanceof HTMLElement)
   || !(ventLegend instanceof HTMLElement) || !(shadowLegend instanceof HTMLElement)
   || !(completionKicker instanceof HTMLElement)
-  || !(completionTitle instanceof HTMLElement) || !(completionCopy instanceof HTMLElement)) {
+  || !(completionTitle instanceof HTMLElement) || !(completionCopy instanceof HTMLElement)
+  || !(scoreValue instanceof HTMLElement)) {
   throw new Error("Required heliostat gameplay interface elements were not found.");
 }
 
@@ -706,6 +713,17 @@ function formatObjectiveTime(timeMs) {
   return `${minutes}:${seconds}`;
 }
 
+function formatScore(value) {
+  return Math.floor(value).toLocaleString("en-US");
+}
+
+function updateScoreDisplay() {
+  const formattedScore = formatScore(gameScore);
+  if (scoreValue.textContent !== formattedScore) {
+    scoreValue.textContent = formattedScore;
+  }
+}
+
 function updateObjective(time) {
   if (objectiveComplete) {
     return;
@@ -737,8 +755,17 @@ function updateObjective(time) {
       previousObjectiveFrameTime = time;
     } else {
       const frameDelta = Math.max(0, Math.min(time - previousObjectiveFrameTime, 100));
+      const scoreFrameDelta = Math.min(frameDelta, objectiveDurationMs - objectiveElapsedMs);
       objectiveElapsedMs = Math.min(objectiveDurationMs, objectiveElapsedMs + frameDelta);
       previousObjectiveFrameTime = time;
+      const averageIllumination = solarCollectors.reduce(
+        (total, collector) => total + collector.illumination,
+        0,
+      ) / solarCollectors.length;
+      const qualityBonus = Math.max(0, averageIllumination - MIN_ILLUMINATION_PERCENT)
+        * SCORE_POINTS_PER_ILLUMINATION_PERCENT;
+      gameScore += (scoreFrameDelta / 1000) * (SCORE_POINTS_PER_LIT_SECOND + qualityBonus);
+      updateScoreDisplay();
     }
     missionPanel.classList.add("is-holding");
     objectiveStatus.textContent = objectiveElapsedMs > 0
@@ -755,13 +782,27 @@ function updateObjective(time) {
     objectiveComplete = true;
     missionPanel.classList.remove("is-holding");
     missionPanel.classList.add("is-complete");
+    const completionBonus = LEVEL_COMPLETION_BONUS[currentLevel];
+    const awardedCompletionBonus = !completionBonusesAwarded.has(currentLevel);
+    if (awardedCompletionBonus) {
+      gameScore += completionBonus;
+      completionBonusesAwarded.add(currentLevel);
+      updateScoreDisplay();
+    }
     if (currentLevel === 1) {
       level2Unlocked = true;
       updateLevelAvailability();
       objectiveStatus.textContent = "LEVEL 01 COMPLETE · FINALE UNLOCKED";
-      completionCopy.textContent = "Training complete. Level 02 · Finale is now unlocked.";
+      completionCopy.textContent = awardedCompletionBonus
+        ? `Training complete. Level 02 · Finale is unlocked. +${formatScore(completionBonus)} score bonus.`
+        : "Training complete. Level 02 · Finale is unlocked.";
     } else {
-      objectiveStatus.textContent = `LEVEL ${String(currentLevel).padStart(2, "0")} COMPLETE`;
+      objectiveStatus.textContent = awardedCompletionBonus
+        ? `LEVEL ${String(currentLevel).padStart(2, "0")} COMPLETE · +${formatScore(completionBonus)} SCORE`
+        : `LEVEL ${String(currentLevel).padStart(2, "0")} COMPLETE`;
+      if (awardedCompletionBonus) {
+        completionCopy.textContent = `All three collectors held at 80% or higher for the full ${formatObjectiveTime(config.durationMs)} cycle. +${formatScore(completionBonus)} score bonus.`;
+      }
     }
     completionBanner.hidden = false;
   }
@@ -801,6 +842,7 @@ configureLevelAssets();
 selectedMirror = controllableMirrors[0];
 initializeMirrorAlignment();
 updateLevelAvailability();
+updateScoreDisplay();
 
 function updateLevelPresentation() {
   const config = currentLevelConfig();
@@ -842,8 +884,8 @@ function updateLevelPresentation() {
       : "Level 2 high-pressure finale. Keep all three moving collectors at 80 percent illumination for 24 minutes while basalt vents sweep marked routes across the collector track and a shadow retraces the selected mirror aimpoint's path exactly three seconds later.",
   );
   controlsHelp.textContent = config.tutorial
-    ? "Level 1 is a cool, controlled training chamber with a broad oval collector route, a compact mirror arrangement, and inactive vents. Keep each collector at or above 80 percent for 60 continuous seconds; any dip resets the timer. Dashed gold sunlight travels from the sun to each active mirror; cyan arrows show reflected sunlight. Level 2 remains locked until this objective is complete. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, arrow keys to aim, Shift for finer control, and Home to reset both axes."
-    : "Level 2 is the high-pressure finale, with a warmer pressure-vault environment, a faster figure-eight collector path, a shifted mirror arrangement, cycling vents, and the 3-second shadow. Keep all collectors at or above 80 percent for 24 minutes; any dip resets the timer. Vent contact buffets the selected mirror. The shadow retraces its recorded aimpoint exactly three seconds later and dims beams it crosses. CONTACT warnings and pulsing rings show interference. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt; Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
+    ? "Level 1 is a cool, controlled training chamber with a broad oval collector route, a compact mirror arrangement, and inactive vents. Keep each collector at or above 80 percent for 60 continuous seconds; any dip resets the timer. Earn score for maintained illumination, with extra points for illumination above 80 percent and a one-time level-clear bonus. Level 2 remains locked until this objective is complete. Select a mirror by clicking or tapping it. Drag horizontally to rotate its azimuth and vertically to adjust its elevation. When the scene is focused, use Page Up and Page Down to select active mirrors, arrow keys to aim, Shift for finer control, and Home to reset both axes."
+    : "Level 2 is the high-pressure finale, with a warmer pressure-vault environment, a faster figure-eight collector path, a shifted mirror arrangement, cycling vents, and the 3-second shadow. Keep all collectors at or above 80 percent for 24 minutes; any dip resets the timer. Earn score while all collectors stay lit; higher illumination earns more, and level completion grants a one-time bonus. Vent contact buffets the selected mirror. The shadow retraces its recorded aimpoint exactly three seconds later and dims beams it crosses. CONTACT warnings and pulsing rings show interference. Select a mirror by clicking or tapping it. Drag horizontally for yaw and vertically for tilt; Page Up/Down selects mirrors, arrow keys adjust them, Shift gives fine control, and Home resets both axes.";
 }
 
 function selectLevel(level) {
