@@ -53,7 +53,7 @@
               <strong id="integrity-value">3 / 3</strong>
             </div>
             <button class="hud-button restart-button" id="restart-button" type="button" aria-label="Restart current level" title="Restart current level">RESTART</button>
-            <button class="hud-button pause-button" id="pause-button" type="button">PAUSE</button>
+            <button class="hud-button pause-button" id="pause-button" type="button" aria-label="Pause game" title="Pause game">PAUSE</button>
             <div class="crew-badge"><span>✦</span> 03</div>
           </div>
         </header>
@@ -171,7 +171,7 @@
         </section>
         <div class="corner-coordinates" id="simulation-coordinate">SIMULATION <span>·</span> TRAINING BAY 01</div>
         <div class="game-overlay" id="game-overlay">
-          <section class="game-dialog main-menu-panel" id="main-menu-panel" aria-labelledby="main-menu-title">
+          <section class="game-dialog main-menu-panel" id="main-menu-panel" role="dialog" aria-modal="true" aria-labelledby="main-menu-title">
             <span class="completion-emblem" aria-hidden="true">✦</span>
             <span class="eyebrow">HELIOSTAT OPERATIONS</span>
             <h2 id="main-menu-title">MAGMA <span>HELIOSTAT</span></h2>
@@ -180,7 +180,7 @@
             <span class="dialog-note">Level 02 unlocks after completing Level 01.</span>
           </section>
 
-          <section class="game-dialog" id="pause-panel" aria-labelledby="pause-title" hidden>
+          <section class="game-dialog" id="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
             <span class="eyebrow">RUN PAUSED</span>
             <h2 id="pause-title">Take a breath</h2>
             <p>Simulation time and scoring are suspended.</p>
@@ -189,7 +189,7 @@
             <button class="dialog-button" id="pause-menu-button" type="button">MAIN MENU</button>
           </section>
 
-          <section class="game-dialog completion-banner" id="completion-banner" aria-labelledby="completion-title" hidden>
+          <section class="game-dialog completion-banner" id="completion-banner" role="dialog" aria-modal="true" aria-labelledby="completion-title" hidden>
             <span class="completion-emblem" aria-hidden="true">✓</span>
             <span class="eyebrow" id="completion-kicker">LEVEL 01 CLEAR</span>
             <h2 id="completion-title">Tutorial complete</h2>
@@ -199,7 +199,7 @@
             <button class="dialog-button" id="victory-menu-button" type="button">MAIN MENU</button>
           </section>
 
-          <section class="game-dialog game-over-panel" id="game-over-panel" aria-labelledby="game-over-title" hidden>
+          <section class="game-dialog game-over-panel" id="game-over-panel" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
             <span class="completion-emblem failure-emblem" aria-hidden="true">!</span>
             <span class="eyebrow">ARRAY FAILURE</span>
             <h2 id="game-over-title">GAME OVER</h2>

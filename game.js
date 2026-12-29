@@ -774,6 +774,17 @@ function setGameState(state) {
   pauseButton.hidden = state !== "playing";
   restartButton.hidden = state !== "playing";
   victoryContinueButton.hidden = !(state === "victory" && currentLevel === 1 && level2Unlocked);
+  if (state === "menu") {
+    startGameButton.focus({ preventScroll: true });
+  } else if (state === "playing") {
+    canvas.focus({ preventScroll: true });
+  } else if (state === "paused") {
+    resumeGameButton.focus({ preventScroll: true });
+  } else if (state === "victory") {
+    (victoryContinueButton.hidden ? victoryRestartButton : victoryContinueButton).focus({ preventScroll: true });
+  } else if (state === "game-over") {
+    gameOverRestartButton.focus({ preventScroll: true });
+  }
 }
 
 function resetObjectiveProgress() {
@@ -809,6 +820,8 @@ function resetLevel(level) {
   trailingShadow.path = [];
   updateSolarCollectors(0);
   initializeMirrorAlignment();
+  updateVentHazards(0);
+  updateCollectorReception();
   updateLevelPresentation();
   announceAim(false);
   requestRender();
@@ -923,7 +936,7 @@ function updateObjective(time) {
 
   const remainingMs = Math.max(0, objectiveDurationMs - objectiveElapsedMs);
   const remainingSeconds = Math.ceil(remainingMs / 1000);
-  objectiveClock.firstChild.textContent = formatObjectiveTime(remainingMs);
+  objectiveClock.firstChild.textContent = formatObjectiveTime(remainingSeconds * 1000);
   objectiveProgressFill.style.width = `${(remainingMs / objectiveDurationMs) * 100}%`;
   objectiveProgress.setAttribute("aria-valuenow", String(remainingSeconds));
 
@@ -990,6 +1003,7 @@ function updateTutorial() {
 configureLevelAssets();
 selectedMirror = controllableMirrors[0];
 initializeMirrorAlignment();
+updateCollectorReception();
 updateLevelAvailability();
 updateScoreDisplay();
 
