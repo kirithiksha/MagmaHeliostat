@@ -14,17 +14,23 @@ if (!context) {
 
 const WIDTH = 1280;
 const HEIGHT = 720;
+const SUN_POSITION = { x: 642, y: 220 };
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const mirrors = [
-  { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
-  { id: "A2", x: 770, y: 405, scale: 0.34, phase: 1.1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
-  { id: "A3", x: 446, y: 454, scale: 0.45, phase: 2.2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
-  { id: "A4", x: 838, y: 454, scale: 0.45, phase: 3.3, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
-  { id: "A5", x: 925, y: 470, scale: 0.4, phase: 4.1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
-  { id: "A6", x: 348, y: 548, scale: 0.64, phase: 4.8, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
-  { id: "A7", x: 930, y: 548, scale: 0.64, phase: 5.5, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
-  { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
-  { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
+  { id: "A1", x: 514, y: 405, scale: 0.34, phase: 0.2, collector: 1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A2", x: 770, y: 405, scale: 0.34, phase: 1.1, collector: 1, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A3", x: 446, y: 454, scale: 0.45, phase: 2.2, collector: 0, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A4", x: 838, y: 454, scale: 0.45, phase: 3.3, collector: 2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A5", x: 925, y: 470, scale: 0.4, phase: 4.1, collector: 2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
+  { id: "A6", x: 348, y: 548, scale: 0.64, phase: 4.8, collector: 0, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A7", x: 930, y: 548, scale: 0.64, phase: 5.5, collector: 2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A8", x: 292, y: 625, scale: 0.79, phase: 6.2, collector: 0, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: true },
+  { id: "A9", x: 988, y: 625, scale: 0.79, phase: 6.9, collector: 2, azimuth: 0, elevation: 0, visualAzimuth: 0, visualElevation: 0, active: false },
+];
+const solarCollectors = [
+  { id: "C1", x: 615, y: 360 },
+  { id: "C2", x: 642, y: 351 },
+  { id: "C3", x: 669, y: 360 },
 ];
 const controllableMirrors = mirrors.filter((mirror) => mirror.active);
 const aimReadout = document.getElementById("aim-readout");
@@ -53,6 +59,31 @@ function announceAim(announce = true) {
   if (announce) {
     liveStatus.textContent = `Mirror ${selectedMirror.id}, yaw ${yaw} degrees, tilt ${tilt} degrees.`;
   }
+}
+
+function mirrorCenter(mirror) {
+  return { x: mirror.x, y: mirror.y - 65 * mirror.scale };
+}
+
+function targetForMirror(mirror) {
+  const collector = solarCollectors[mirror.collector];
+  return {
+    x: collector.x + Math.sin(mirror.visualAzimuth) * 220,
+    y: collector.y - mirror.visualElevation * 110,
+  };
+}
+
+function requiredMirrorAngle(mirror, target) {
+  const point = mirrorCenter(mirror);
+  const incomingX = point.x - SUN_POSITION.x;
+  const incomingY = point.y - SUN_POSITION.y;
+  const incomingLength = Math.hypot(incomingX, incomingY);
+  const outgoingX = target.x - point.x;
+  const outgoingY = target.y - point.y;
+  const outgoingLength = Math.hypot(outgoingX, outgoingY);
+  const normalX = incomingX / incomingLength - outgoingX / outgoingLength;
+  const normalY = incomingY / incomingLength - outgoingY / outgoingLength;
+  return Math.atan2(normalY, normalX) - Math.PI / 2;
 }
 
 function polygon(points, fillStyle) {
@@ -115,6 +146,25 @@ function drawTubeBackdrop(time) {
   context.ellipse(642, 326, 226, 158, 0, 0, Math.PI * 2);
   context.strokeStyle = "rgba(255, 151, 87, 0.24)";
   context.lineWidth = 4;
+  context.stroke();
+
+  const sunGlow = context.createRadialGradient(
+    SUN_POSITION.x, SUN_POSITION.y, 4,
+    SUN_POSITION.x, SUN_POSITION.y, 78,
+  );
+  sunGlow.addColorStop(0, "rgba(255, 238, 183, 0.78)");
+  sunGlow.addColorStop(0.2, "rgba(255, 205, 123, 0.44)");
+  sunGlow.addColorStop(1, "rgba(255, 168, 83, 0)");
+  context.fillStyle = sunGlow;
+  context.beginPath();
+  context.arc(SUN_POSITION.x, SUN_POSITION.y, 78, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.arc(SUN_POSITION.x, SUN_POSITION.y, 19, 0, Math.PI * 2);
+  context.fillStyle = "#fff0c4";
+  context.fill();
+  context.strokeStyle = "rgba(255, 220, 150, 0.82)";
+  context.lineWidth = 2;
   context.stroke();
 }
 
@@ -337,7 +387,8 @@ function drawCollector(mirror, time) {
   const { x, y, scale, active, id, phase, visualAzimuth, visualElevation } = mirror;
   const selected = mirror === selectedMirror;
   const hovered = mirror === hoveredMirror;
-  const tilt = visualElevation;
+  const target = targetForMirror(mirror);
+  const tilt = requiredMirrorAngle(mirror, target);
 
   context.save();
   context.translate(x, y);
