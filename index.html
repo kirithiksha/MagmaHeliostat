@@ -48,6 +48,12 @@
               <span class="eyebrow">RUN SCORE</span>
               <strong id="score-value">0</strong>
             </div>
+            <div class="integrity-readout" aria-label="Hazard impacts remaining">
+              <span class="eyebrow">INTEGRITY</span>
+              <strong id="integrity-value">3 / 3</strong>
+            </div>
+            <button class="hud-button restart-button" id="restart-button" type="button" aria-label="Restart current level" title="Restart current level">RESTART</button>
+            <button class="hud-button pause-button" id="pause-button" type="button">PAUSE</button>
             <div class="crew-badge"><span>✦</span> 03</div>
           </div>
         </header>
@@ -60,17 +66,17 @@
           <h2 id="objective-title">Hold the<br>Solar Line</h2>
           <p class="panel-copy" id="tutorial-step-copy" aria-live="polite" aria-atomic="true">Select a mirror; drag or use arrows to aim. Shift gives fine control; Page Up/Down selects. Keep all 3 at 80%+ for 60 seconds.</p>
           <div class="progress-label">
-            <span>SUSTAINED TIME</span>
-            <strong id="objective-clock">00:00<span class="objective-total" id="objective-total"> / 01:00</span></strong>
+            <span>TIME REMAINING</span>
+            <strong id="objective-clock">01:00<span class="objective-total" id="objective-total"> / 01:00</span></strong>
           </div>
-          <div class="progress-track" id="objective-progress" role="progressbar" aria-label="Continuous objective time" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0">
-            <span id="objective-progress-fill"></span>
+          <div class="progress-track" id="objective-progress" role="progressbar" aria-label="Remaining sustained illumination time" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60">
+            <span id="objective-progress-fill" style="width: 100%"></span>
           </div>
           <div class="mission-foot">
             <span><i class="tiny-icon target-icon"></i> MIN. LIGHT</span>
             <strong>80% EACH</strong>
           </div>
-          <div class="objective-status" id="objective-status" role="status" aria-live="polite">ALIGN ALL 3 COLLECTORS</div>
+          <div class="objective-status" id="objective-status" role="status" aria-live="polite">START THE TRAINING RUN</div>
           <div class="vent-status is-quiet" id="vent-status" role="status" aria-live="polite">NO PRESSURE BUILD-UP</div>
           <div class="shadow-status" id="shadow-status" role="status" aria-live="polite" hidden>TRACE FORMING · 3 SEC DELAY</div>
         </aside>
@@ -164,11 +170,43 @@
           </div>
         </section>
         <div class="corner-coordinates" id="simulation-coordinate">SIMULATION <span>·</span> TRAINING BAY 01</div>
-        <div class="completion-banner" id="completion-banner" role="status" aria-live="assertive" hidden>
-          <span class="completion-emblem" aria-hidden="true">✓</span>
-          <span class="eyebrow" id="completion-kicker">LEVEL 01 CLEAR</span>
-          <strong id="completion-title">Tutorial complete</strong>
-          <p id="completion-copy">All three collectors stayed at 80% or higher for 60 seconds.</p>
+        <div class="game-overlay" id="game-overlay">
+          <section class="game-dialog main-menu-panel" id="main-menu-panel" aria-labelledby="main-menu-title">
+            <span class="completion-emblem" aria-hidden="true">✦</span>
+            <span class="eyebrow">HELIOSTAT OPERATIONS</span>
+            <h2 id="main-menu-title">MAGMA <span>HELIOSTAT</span></h2>
+            <p>Align the mirrors. Hold every collector above 80%. Keep the solar line alive.</p>
+            <button class="dialog-button dialog-button-primary" id="start-game-button" type="button">START TRAINING</button>
+            <span class="dialog-note">Level 02 unlocks after completing Level 01.</span>
+          </section>
+
+          <section class="game-dialog" id="pause-panel" aria-labelledby="pause-title" hidden>
+            <span class="eyebrow">RUN PAUSED</span>
+            <h2 id="pause-title">Take a breath</h2>
+            <p>Simulation time and scoring are suspended.</p>
+            <button class="dialog-button dialog-button-primary" id="resume-game-button" type="button">RESUME</button>
+            <button class="dialog-button" id="pause-restart-button" type="button">RESTART LEVEL</button>
+            <button class="dialog-button" id="pause-menu-button" type="button">MAIN MENU</button>
+          </section>
+
+          <section class="game-dialog completion-banner" id="completion-banner" aria-labelledby="completion-title" hidden>
+            <span class="completion-emblem" aria-hidden="true">✓</span>
+            <span class="eyebrow" id="completion-kicker">LEVEL 01 CLEAR</span>
+            <h2 id="completion-title">Tutorial complete</h2>
+            <p id="completion-copy">All three collectors stayed at 80% or higher for 60 seconds.</p>
+            <button class="dialog-button dialog-button-primary" id="victory-continue-button" type="button" hidden>CONTINUE TO FINALE</button>
+            <button class="dialog-button" id="victory-restart-button" type="button">RESTART LEVEL</button>
+            <button class="dialog-button" id="victory-menu-button" type="button">MAIN MENU</button>
+          </section>
+
+          <section class="game-dialog game-over-panel" id="game-over-panel" aria-labelledby="game-over-title" hidden>
+            <span class="completion-emblem failure-emblem" aria-hidden="true">!</span>
+            <span class="eyebrow">ARRAY FAILURE</span>
+            <h2 id="game-over-title">GAME OVER</h2>
+            <p id="game-over-copy">Three hazard impacts overwhelmed the selected heliostat.</p>
+            <button class="dialog-button dialog-button-primary" id="game-over-restart-button" type="button">RESTART LEVEL</button>
+            <button class="dialog-button" id="game-over-menu-button" type="button">MAIN MENU</button>
+          </section>
         </div>
       </section>
     </main>

@@ -154,6 +154,22 @@ const objectiveProgressFill = document.getElementById("objective-progress-fill")
 const objectiveStatus = document.getElementById("objective-status");
 const missionPanel = document.querySelector(".mission-panel");
 const completionBanner = document.getElementById("completion-banner");
+const gameOverlay = document.getElementById("game-overlay");
+const mainMenuPanel = document.getElementById("main-menu-panel");
+const pausePanel = document.getElementById("pause-panel");
+const gameOverPanel = document.getElementById("game-over-panel");
+const gameOverCopy = document.getElementById("game-over-copy");
+const startGameButton = document.getElementById("start-game-button");
+const pauseButton = document.getElementById("pause-button");
+const restartButton = document.getElementById("restart-button");
+const resumeGameButton = document.getElementById("resume-game-button");
+const pauseRestartButton = document.getElementById("pause-restart-button");
+const pauseMenuButton = document.getElementById("pause-menu-button");
+const victoryContinueButton = document.getElementById("victory-continue-button");
+const victoryRestartButton = document.getElementById("victory-restart-button");
+const victoryMenuButton = document.getElementById("victory-menu-button");
+const gameOverRestartButton = document.getElementById("game-over-restart-button");
+const gameOverMenuButton = document.getElementById("game-over-menu-button");
 const ventStatus = document.getElementById("vent-status");
 const shadowStatus = document.getElementById("shadow-status");
 const tutorialStepLabel = document.getElementById("tutorial-step-label");
@@ -177,6 +193,7 @@ const completionKicker = document.getElementById("completion-kicker");
 const completionTitle = document.getElementById("completion-title");
 const completionCopy = document.getElementById("completion-copy");
 const scoreValue = document.getElementById("score-value");
+const integrityValue = document.getElementById("integrity-value");
 let selectedMirror = controllableMirrors[0];
 let hoveredMirror = null;
 let dragState = null;
@@ -191,11 +208,24 @@ let playerHasAdjustedMirror = false;
 let currentLevel = 1;
 let level2Unlocked = false;
 let levelStartedAt = performance.now();
+let gameState = "menu";
+let pauseStartedAt = null;
+let hazardHits = 0;
+let hazardContactArmed = true;
+const MAX_HAZARD_HITS = 3;
 
 if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(objectiveClock instanceof HTMLElement) || !(objectiveProgress instanceof HTMLElement)
   || !(objectiveProgressFill instanceof HTMLElement) || !(objectiveStatus instanceof HTMLElement)
   || !(missionPanel instanceof HTMLElement) || !(completionBanner instanceof HTMLElement)
+  || !(gameOverlay instanceof HTMLElement) || !(mainMenuPanel instanceof HTMLElement)
+  || !(pausePanel instanceof HTMLElement) || !(gameOverPanel instanceof HTMLElement)
+  || !(gameOverCopy instanceof HTMLElement) || !(startGameButton instanceof HTMLButtonElement)
+  || !(pauseButton instanceof HTMLButtonElement) || !(restartButton instanceof HTMLButtonElement)
+  || !(resumeGameButton instanceof HTMLButtonElement) || !(pauseRestartButton instanceof HTMLButtonElement)
+  || !(pauseMenuButton instanceof HTMLButtonElement) || !(victoryContinueButton instanceof HTMLButtonElement)
+  || !(victoryRestartButton instanceof HTMLButtonElement) || !(victoryMenuButton instanceof HTMLButtonElement)
+  || !(gameOverRestartButton instanceof HTMLButtonElement) || !(gameOverMenuButton instanceof HTMLButtonElement)
   || !(ventStatus instanceof HTMLElement) || !(tutorialStepLabel instanceof HTMLElement)
   || !(tutorialStepCopy instanceof HTMLElement) || !(shadowStatus instanceof HTMLElement)
   || !(levelSelect instanceof HTMLSelectElement) || !(roomHeader instanceof HTMLElement)
@@ -208,7 +238,7 @@ if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   || !(ventLegend instanceof HTMLElement) || !(shadowLegend instanceof HTMLElement)
   || !(completionKicker instanceof HTMLElement)
   || !(completionTitle instanceof HTMLElement) || !(completionCopy instanceof HTMLElement)
-  || !(scoreValue instanceof HTMLElement)) {
+  || !(scoreValue instanceof HTMLElement) || !(integrityValue instanceof HTMLElement)) {
   throw new Error("Required heliostat gameplay interface elements were not found.");
 }
 
@@ -689,6 +719,12 @@ function updateCollectorReception() {
 
   const shadowContact = trailingShadow.active && selectedMirror.shadowSeverity >= 0.18;
   shadowStatus.classList.toggle("is-contact", shadowContact);
+  const ventContact = selectedMirror.ventSeverity >= 0.2;
+  if (ventContact || shadowContact) {
+    registerHazardContact();
+  } else {
+    hazardContactArmed = true;
+  }
   const shadowText = shadowContact
     ? `CONTACT · ${selectedMirror.id} BEAM SHADOWED`
     : trailingShadow.active
@@ -724,8 +760,120 @@ function updateScoreDisplay() {
   }
 }
 
+function updateIntegrityDisplay() {
+  integrityValue.textContent = `${MAX_HAZARD_HITS - hazardHits} / ${MAX_HAZARD_HITS}`;
+}
+
+function setGameState(state) {
+  gameState = state;
+  gameOverlay.hidden = state === "playing";
+  mainMenuPanel.hidden = state !== "menu";
+  pausePanel.hidden = state !== "paused";
+  completionBanner.hidden = state !== "victory";
+  gameOverPanel.hidden = state !== "game-over";
+  pauseButton.hidden = state !== "playing";
+  restartButton.hidden = state !== "playing";
+  victoryContinueButton.hidden = !(state === "victory" && currentLevel === 1 && level2Unlocked);
+}
+
+function resetObjectiveProgress() {
+  objectiveElapsedMs = 0;
+  previousObjectiveFrameTime = null;
+  const durationMs = currentLevelConfig().durationMs;
+  objectiveClock.firstChild.textContent = formatObjectiveTime(durationMs);
+  objectiveProgressFill.style.width = "100%";
+  objectiveProgress.setAttribute("aria-valuenow", String(durationMs / 1000));
+  missionPanel.classList.remove("is-holding");
+}
+
+function resetLevel(level) {
+  currentLevel = level;
+  configureLevelAssets();
+  levelStartedAt = performance.now();
+  pauseStartedAt = null;
+  objectiveComplete = false;
+  lossNoticeUntil = 0;
+  playerHasAdjustedMirror = false;
+  hazardHits = 0;
+  hazardContactArmed = true;
+  missionPanel.classList.remove("is-holding", "is-complete");
+  objectiveStatus.textContent = "AIM A MIRROR TO BEGIN";
+  resetObjectiveProgress();
+  updateIntegrityDisplay();
+
+  selectedMirror = controllableMirrors[0];
+  hoveredMirror = null;
+  dragState = null;
+  shadowPathHistory.length = 0;
+  trailingShadow.active = false;
+  trailingShadow.path = [];
+  updateSolarCollectors(0);
+  initializeMirrorAlignment();
+  updateLevelPresentation();
+  announceAim(false);
+  requestRender();
+}
+
+function startNewRun() {
+  level2Unlocked = false;
+  gameScore = 0;
+  completionBonusesAwarded.clear();
+  updateScoreDisplay();
+  resetLevel(1);
+  setGameState("playing");
+}
+
+function restartCurrentLevel() {
+  resetLevel(currentLevel);
+  setGameState("playing");
+}
+
+function returnToMainMenu() {
+  level2Unlocked = false;
+  gameScore = 0;
+  completionBonusesAwarded.clear();
+  updateScoreDisplay();
+  resetLevel(1);
+  objectiveStatus.textContent = "START THE TRAINING RUN";
+  setGameState("menu");
+}
+
+function pauseGame() {
+  if (gameState !== "playing") {
+    return;
+  }
+  pauseStartedAt = performance.now();
+  previousObjectiveFrameTime = null;
+  setGameState("paused");
+  requestRender();
+}
+
+function resumeGame() {
+  if (gameState !== "paused" || pauseStartedAt === null) {
+    return;
+  }
+  levelStartedAt += performance.now() - pauseStartedAt;
+  pauseStartedAt = null;
+  previousObjectiveFrameTime = null;
+  setGameState("playing");
+  requestRender();
+}
+
+function registerHazardContact() {
+  if (gameState !== "playing" || !hazardContactArmed) {
+    return;
+  }
+  hazardHits += 1;
+  hazardContactArmed = false;
+  updateIntegrityDisplay();
+  if (hazardHits >= MAX_HAZARD_HITS) {
+    gameOverCopy.textContent = "Three distinct hazard contacts overwhelmed the selected heliostat. Restart the level to try again.";
+    setGameState("game-over");
+  }
+}
+
 function updateObjective(time) {
-  if (objectiveComplete) {
+  if (objectiveComplete || gameState !== "playing") {
     return;
   }
 
@@ -773,10 +921,11 @@ function updateObjective(time) {
       : `LIGHT LOCKED · HOLD FOR ${formatObjectiveTime(objectiveDurationMs)}`;
   }
 
-  const elapsedSeconds = Math.floor(objectiveElapsedMs / 1000);
-  objectiveClock.firstChild.textContent = formatObjectiveTime(objectiveElapsedMs);
-  objectiveProgressFill.style.width = `${(objectiveElapsedMs / objectiveDurationMs) * 100}%`;
-  objectiveProgress.setAttribute("aria-valuenow", String(elapsedSeconds));
+  const remainingMs = Math.max(0, objectiveDurationMs - objectiveElapsedMs);
+  const remainingSeconds = Math.ceil(remainingMs / 1000);
+  objectiveClock.firstChild.textContent = formatObjectiveTime(remainingMs);
+  objectiveProgressFill.style.width = `${(remainingMs / objectiveDurationMs) * 100}%`;
+  objectiveProgress.setAttribute("aria-valuenow", String(remainingSeconds));
 
   if (objectiveElapsedMs >= objectiveDurationMs) {
     objectiveComplete = true;
@@ -804,7 +953,7 @@ function updateObjective(time) {
         completionCopy.textContent = `All three collectors held at 80% or higher for the full ${formatObjectiveTime(config.durationMs)} cycle. +${formatScore(completionBonus)} score bonus.`;
       }
     }
-    completionBanner.hidden = false;
+    setGameState("victory");
   }
 }
 
@@ -901,31 +1050,8 @@ function selectLevel(level) {
     return;
   }
 
-  currentLevel = level;
-  configureLevelAssets();
-  levelStartedAt = performance.now();
-  objectiveElapsedMs = 0;
-  previousObjectiveFrameTime = null;
-  objectiveComplete = false;
-  lossNoticeUntil = 0;
-  playerHasAdjustedMirror = false;
-  missionPanel.classList.remove("is-holding", "is-complete");
-  completionBanner.hidden = true;
-  objectiveClock.firstChild.textContent = formatObjectiveTime(0);
-  objectiveProgressFill.style.width = "0%";
-  objectiveProgress.setAttribute("aria-valuenow", "0");
-  objectiveStatus.textContent = "AIM A MIRROR TO BEGIN";
-
-  selectedMirror = controllableMirrors[0];
-  hoveredMirror = null;
-  dragState = null;
-  shadowPathHistory.length = 0;
-  trailingShadow.active = false;
-  updateSolarCollectors(0);
-  initializeMirrorAlignment();
-  updateLevelPresentation();
-  announceAim(false);
-  requestRender();
+  resetLevel(level);
+  setGameState("playing");
 }
 
 function polygon(points, fillStyle) {
@@ -1732,15 +1858,19 @@ function easeMirrorAlignment() {
   }
 }
 
-function drawLandscape(time, clockTime = time) {
-  updateSolarCollectors(time);
-  updateVentHazards(time);
-  updateShadowHazard(time);
-  easeMirrorAlignment();
-  updateCollectorReception();
-  updateObjective(clockTime);
+function drawLandscape(time, clockTime = time, simulate = false) {
+  if (simulate) {
+    updateSolarCollectors(time);
+    updateVentHazards(time);
+    updateShadowHazard(time);
+    easeMirrorAlignment();
+    updateCollectorReception();
+    updateObjective(clockTime);
+    if (gameState === "playing") {
+      recordShadowAimpoint(time);
+    }
+  }
   updateTutorial();
-  recordShadowAimpoint(time);
   drawTubeBackdrop(time);
   drawTubeCeiling();
   drawTubeWalls();
@@ -1800,8 +1930,11 @@ function requestRender() {
   window.requestAnimationFrame((time) => {
     frameQueued = false;
     context.clearRect(0, 0, WIDTH, HEIGHT);
-    const levelTime = Math.max(0, time - levelStartedAt);
-    drawLandscape(reducedMotion.matches ? 0 : levelTime, time);
+    const timeOrigin = gameState === "paused" && pauseStartedAt !== null
+      ? pauseStartedAt
+      : time;
+    const levelTime = gameState === "menu" ? 0 : Math.max(0, timeOrigin - levelStartedAt);
+    drawLandscape(reducedMotion.matches ? 0 : levelTime, time, gameState === "playing");
     if (!reducedMotion.matches) {
       requestRender();
     }
@@ -1809,6 +1942,9 @@ function requestRender() {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
+  if (gameState !== "playing") {
+    return;
+  }
   const point = canvasPoint(event);
   const mirror = findMirror(point);
   canvas.focus({ preventScroll: true });
@@ -1833,6 +1969,9 @@ canvas.addEventListener("pointerdown", (event) => {
 });
 
 canvas.addEventListener("pointermove", (event) => {
+  if (gameState !== "playing") {
+    return;
+  }
   const point = canvasPoint(event);
   if (dragState && dragState.pointerId === event.pointerId) {
     const precision = event.shiftKey ? 0.25 : 1;
@@ -1885,6 +2024,9 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 canvas.addEventListener("keydown", (event) => {
+  if (gameState !== "playing") {
+    return;
+  }
   const step = event.shiftKey ? 0.005 : 0.025;
   const mirrorBeforeInput = selectedMirror;
   const previousAzimuth = selectedMirror.azimuth;
@@ -1935,14 +2077,10 @@ function updateMotionPreference() {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && !objectiveComplete) {
-    objectiveElapsedMs = 0;
-    previousObjectiveFrameTime = null;
-    objectiveClock.firstChild.textContent = formatObjectiveTime(0);
-    objectiveProgressFill.style.width = "0%";
-    objectiveProgress.setAttribute("aria-valuenow", "0");
-    objectiveStatus.textContent = "ALIGN ALL 3 COLLECTORS";
-    missionPanel.classList.remove("is-holding");
+  if (document.hidden && gameState === "playing" && !objectiveComplete) {
+    resetObjectiveProgress();
+    objectiveStatus.textContent = "LIGHT LOST · TIMER RESET";
+    pauseGame();
   }
   requestRender();
 });
@@ -1951,7 +2089,49 @@ levelSelect.addEventListener("change", () => {
   selectLevel(Number(levelSelect.value));
 });
 
+startGameButton.addEventListener("click", startNewRun);
+pauseButton.addEventListener("click", pauseGame);
+restartButton.addEventListener("click", restartCurrentLevel);
+resumeGameButton.addEventListener("click", resumeGame);
+pauseRestartButton.addEventListener("click", restartCurrentLevel);
+pauseMenuButton.addEventListener("click", returnToMainMenu);
+victoryContinueButton.addEventListener("click", () => {
+  if (currentLevel === 1 && level2Unlocked) {
+    resetLevel(2);
+    setGameState("playing");
+  }
+});
+victoryRestartButton.addEventListener("click", restartCurrentLevel);
+victoryMenuButton.addEventListener("click", returnToMainMenu);
+gameOverRestartButton.addEventListener("click", restartCurrentLevel);
+gameOverMenuButton.addEventListener("click", returnToMainMenu);
+
+document.addEventListener("keydown", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement
+    || target instanceof HTMLTextAreaElement) {
+    return;
+  }
+
+  const key = event.key.toLowerCase();
+  if (event.key === "Escape" || key === "p") {
+    if (gameState === "playing") {
+      pauseGame();
+    } else if (gameState === "paused") {
+      resumeGame();
+    } else {
+      return;
+    }
+    event.preventDefault();
+  } else if (key === "r" && gameState !== "menu") {
+    restartCurrentLevel();
+    event.preventDefault();
+  }
+});
+
 updateLevelPresentation();
+updateIntegrityDisplay();
+setGameState("menu");
 announceAim();
 updateMotionPreference();
 reducedMotion.addEventListener("change", updateMotionPreference);
