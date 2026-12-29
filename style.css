@@ -475,6 +475,64 @@ h1 span {
   pointer-events: none;
 }
 
+.beam-legend {
+  position: absolute;
+  z-index: 1;
+  top: 174px;
+  left: 50%;
+  display: flex;
+  gap: 13px;
+  padding: 5px 8px;
+  border: 1px solid rgba(220, 231, 228, 0.12);
+  background: rgba(16, 24, 27, 0.52);
+  color: #bdc4c1;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.beam-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.beam-legend i {
+  position: relative;
+  display: inline-block;
+  width: 19px;
+  height: 0;
+}
+
+.sunlight-line {
+  border-top: 2px dashed #ffe9b2;
+}
+
+.reflected-line {
+  border-top: 2px solid #9af4ff;
+}
+
+.sunlight-line::after,
+.reflected-line::after {
+  position: absolute;
+  top: -4px;
+  right: -1px;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  content: "";
+}
+
+.sunlight-line::after {
+  border-left: 5px solid #ffe9b2;
+}
+
+.reflected-line::after {
+  border-left: 5px solid #9af4ff;
+}
+
 .drag-icon {
   color: #8bd8d7;
   font-size: 14px;
@@ -770,6 +828,10 @@ h1 span {
     top: 128px;
   }
 
+  .beam-legend {
+    top: 160px;
+  }
+
   .bottom-hud {
     right: 18px;
     bottom: 18px;
@@ -899,6 +961,10 @@ h1 span {
   .mirror-cycle-divider,
   .fine-control-hint,
   .fine-control-divider {
+    display: none;
+  }
+
+  .beam-legend {
     display: none;
   }
 
