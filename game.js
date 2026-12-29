@@ -44,6 +44,19 @@ if (!(aimReadout instanceof HTMLElement) || !(liveStatus instanceof HTMLElement)
   throw new Error("Required heliostat interaction status elements were not found.");
 }
 
+const collectorReadouts = new Map();
+for (const collector of solarCollectors) {
+  const value = document.getElementById(`collector-${collector.id.toLowerCase()}-value`);
+  const meter = document.getElementById(`collector-${collector.id.toLowerCase()}-meter`);
+  const fill = meter?.firstElementChild;
+  const row = meter?.closest(".collector-reading");
+  if (!(value instanceof HTMLElement) || !(meter instanceof HTMLElement)
+    || !(fill instanceof HTMLElement) || !(row instanceof HTMLElement)) {
+    throw new Error(`Required illumination display for collector ${collector.id} was not found.`);
+  }
+  collectorReadouts.set(collector.id, { value, meter, fill, row });
+}
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -86,6 +99,8 @@ function updateCollectorReception() {
   for (const collector of solarCollectors) {
     collector.receiving = false;
     collector.rotation = 0;
+    collector.power = 0;
+    collector.mirrorCount = 0;
   }
 
   for (const mirror of mirrors) {
@@ -96,8 +111,28 @@ function updateCollectorReception() {
     const target = targetForMirror(mirror);
     const point = mirrorCenter(mirror);
     collector.rotation = Math.atan2(collector.y - point.y, collector.x - point.x) + Math.PI / 2;
-    if (Math.hypot(target.x - collector.x, target.y - collector.y) <= 14 * collector.scale) {
-      collector.receiving = true;
+    const missDistance = Math.hypot(target.x - collector.x, target.y - collector.y);
+    const captureRadius = 58 * collector.scale;
+    const contribution = clamp(1 - (missDistance / captureRadius) ** 2, 0, 1);
+    collector.power += contribution;
+    collector.mirrorCount += 1;
+  }
+
+  for (const collector of solarCollectors) {
+    const ratio = collector.mirrorCount > 0 ? collector.power / collector.mirrorCount : 0;
+    collector.illumination = Math.round(ratio * 100);
+    collector.receiving = collector.illumination > 0;
+
+    const display = collectorReadouts.get(collector.id);
+    if (!display) {
+      throw new Error(`Illumination display for collector ${collector.id} is unavailable.`);
+    }
+    const percent = `${collector.illumination}%`;
+    if (display.value.textContent !== percent) {
+      display.value.textContent = percent;
+      display.fill.style.width = percent;
+      display.meter.setAttribute("aria-valuenow", String(collector.illumination));
+      display.row.classList.toggle("is-lit", collector.receiving);
     }
   }
 }
@@ -569,7 +604,8 @@ function drawSolarCollectors(time) {
     context.rotate(collector.rotation);
     context.scale(scale, scale);
 
-    const glowStrength = collector.receiving ? 0.7 : 0.18;
+    const illumination = collector.illumination / 100;
+    const glowStrength = 0.12 + illumination * 0.72;
     const collectorGlow = context.createRadialGradient(0, 0, 1, 0, 0, 28);
     collectorGlow.addColorStop(0, `rgba(255, 224, 146, ${glowStrength * pulse})`);
     collectorGlow.addColorStop(1, "rgba(255, 137, 68, 0)");
@@ -579,8 +615,8 @@ function drawSolarCollectors(time) {
     polygon([[-13, 8], [13, 8], [17, 15], [-17, 15]], "#333635");
     polygon([[-12, 1], [0, -8], [12, 1], [0, 10]], "#a49a81");
     polygon([[-8, 1], [0, -5], [8, 1], [0, 7]],
-      collector.receiving ? `rgba(255, 239, 181, ${pulse})` : "rgba(255, 157, 76, 0.72)");
-    strokeLine([[-8, 1], [0, -5], [8, 1]], "#fff0bd", 1, collector.receiving ? 1 : 0.48);
+      `rgba(255, 239, 181, ${0.22 + illumination * 0.78})`);
+    strokeLine([[-8, 1], [0, -5], [8, 1]], "#fff0bd", 1, 0.35 + illumination * 0.65);
     context.restore();
   }
 
